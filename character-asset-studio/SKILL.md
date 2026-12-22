@@ -13,7 +13,7 @@ Build reusable assets from approved masters. Lock identity, geometry, palette, s
 2. For a new project or materially incomplete brief, read [intake-and-planning.md](references/intake-and-planning.md).
 3. For reusable assets, read [asset-dna.md](references/asset-dna.md). Choose one kind and load only its DNA template; use [asset-specification.md](references/asset-specification.md) for detailed character/equipment work and retain legacy specs for existing projects and fusion. Load [garment-fit-and-coverage.md](references/garment-fit-and-coverage.md) only for garment-sensitive work.
 4. Before generation, correction, background removal, QA, or export, read [production-and-qa.md](references/production-and-qa.md).
-5. When multi-angle, animation, rigging, or 3D preparation is requested, also read [rigging-and-3d.md](references/rigging-and-3d.md). Map directions and assemble only approved views.
+5. For sprite atlases, animation timing, and game texture export, read [game-asset-export.md](references/game-asset-export.md). When multi-angle, animation design, rigging, or 3D preparation is requested, also read [rigging-and-3d.md](references/rigging-and-3d.md). Map directions and assemble only approved views.
 6. For reusable constraints or project labels, read [rule-labels.md](references/rule-labels.md).
 7. For manifests, lifecycle states, long-running work, or a web implementation, read [project-system.md](references/project-system.md).
 8. For source palette locks or physical interactions, read [palette-and-physics.md](references/palette-and-physics.md) and freeze the source palette and applicable physical properties.

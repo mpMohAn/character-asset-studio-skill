@@ -82,6 +82,8 @@ python3 scripts/asset_pipeline.py compare with-skill.png without-skill.png compa
 
 Keep **With skill** on the left and **Without skill** on the right. Use the same source reference, requested change, generator/model, aspect ratio, and transparency contract for both runs. The baseline prompt may omit the skill's controls, but must not change the target outcome. Embed the comparison sheet in the final response before the assessment table; a textual statement that it was created, a standalone link, or separately displayed generations does not satisfy the comparison contract.
 
+For game-ready atlas/animation exports, use [game-asset-export.md](game-asset-export.md); a contact sheet is not a texture atlas.
+
 Build a contact sheet from approved individual exports:
 
 ```bash

@@ -1,6 +1,6 @@
 # Rigging and 3D
 
-Read this reference for interactive mascots, multiple angles, animation, games, vehicles, or VFX.
+Read this reference for interactive mascots, multiple angles, animation design, games, vehicles, or VFX. For packing approved raster frames, pivots, timing, and engine metadata, use [game-asset-export.md](game-asset-export.md).
 
 ## Choose the representation
 
