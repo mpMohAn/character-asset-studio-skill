@@ -11,7 +11,7 @@ Build a controlled asset system rather than a collection of unrelated generation
 
 1. Determine whether the task is exploration, master-asset creation, variant production, correction, QA, packaging, 2D rigging, or 3D planning.
 2. For a new project or materially incomplete brief, read [intake-and-planning.md](references/intake-and-planning.md).
-3. When creating or registering reusable assets, read [asset-specification.md](references/asset-specification.md) and create versioned character/equipment specs with size, shape, palette, style, and behavior locks.
+3. When creating or registering reusable assets, read [asset-specification.md](references/asset-specification.md) and create versioned character/equipment specs with size, shape, palette, style, and behavior locks. For clothing transfers, use [garment-fit-and-coverage.md](references/garment-fit-and-coverage.md) to lock visible construction and coverage, applying schema 1.3 only when appropriate.
 4. Before generation, correction, background removal, QA, or export, read [production-and-qa.md](references/production-and-qa.md).
 5. For multi-angle, animation, vehicle, game, VFX, or 3D deliverables, also read [rigging-and-3d.md](references/rigging-and-3d.md). Map all requested directions explicitly, generate each view separately, check full-body framing and locked details, then assemble approved views.
 6. For reusable constraints or project labels, read [rule-labels.md](references/rule-labels.md).
@@ -22,6 +22,10 @@ Build a controlled asset system rather than a collection of unrelated generation
 11. Before rendering a scene, action, equipment interaction, portrait, or key art, read [camera-and-equipment-direction.md](references/camera-and-equipment-direction.md). Freeze a motivated camera package and an equipment-use plan before posing subjects.
 
 Ask only for missing decisions that materially change the result. Prefer one compact intake round. If references already establish an answer, state the inference and proceed.
+
+## Reference fidelity workflow
+
+Before source-based reconstruction, variants, corrections, or component extraction, read [reference-reconstruction.md](references/reference-reconstruction.md). Apply **NO REINVENTION**: preserve visible source properties and infer only hidden information. Define `LOCKED`, `ALLOWED_TO_CHANGE`, and `INFERRED` properties. Validate one canonical master against the original before expanding into requested views, expressions, actions, or assets. Require both reference fidelity and set consistency to pass; reject unauthorized face, physique, hair, garment, accessory, palette, or style drift.
 
 ## Core decisions
 

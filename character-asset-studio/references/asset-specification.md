@@ -18,6 +18,8 @@ Record the approved:
 - expression map with stable names and ordering;
 - attachment landmarks for head, eyes, ears, neck, hands, waist, feet, back, and vehicle seat.
 
+Before registering a source-derived master, use [reference-reconstruction.md](reference-reconstruction.md) to record the change budget, observed proportions, garment topology and uncertain hidden details.
+
 ## Detailed body and clothing record
 
 Record a concise physical description that another artist could use without seeing the source. In addition, describe neck, shoulders, chest, torso, abdomen, waist, hips, arms, and legs as separate visible shapes. Record the abdomen's visible muscle segmentation as an observed description (for example smooth, four, six, eight, or obscured); never manufacture abs because the character is described as strong. Keep muscular **appearance** separate from functional strength: infer strength only from visible build, pose, or equipment handling, with an evidence note.
@@ -37,6 +39,8 @@ Shadows are a rendering response to a scene's light, pose, and contact. Keep bas
 Do not infer a tooth, garment, ornament, or facial detail that is absent from the selected expression reference.
 
 Extract the palette from the approved source before producing variants. Separate foreground colors from background colors; do not allow an old background color to become part of the character palette after extraction. Record exact values for identity-critical colors such as eye, skin, markings, equipment symbols, and primary clothing.
+
+For clothing-sensitive work, use schema 1.3 and [garment-fit-and-coverage.md](garment-fit-and-coverage.md) for neckline, back, collar, waist/hip and motion-sensitive fit. Legacy 1.2 specs remain supported.
 
 ## Equipment master
 

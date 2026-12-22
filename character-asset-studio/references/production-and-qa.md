@@ -4,7 +4,9 @@ Use this reference for generation, editing, background removal, correction, expo
 
 ## Production sequence
 
-1. Freeze the output contract and selected master versions.
+For reference-derived assets, complete the canonical master workflow in [reference-reconstruction.md](reference-reconstruction.md) before batch expansion.
+
+1. Freeze the output contract, selected master versions, and explicit locked, allowed-to-change and inferred properties.
 2. Extract, review, and freeze the source palette before writing the generation prompt.
 3. Freeze applicable physical properties and the intended instant in time.
 4. Choose a pose whose gesture supports both expression and equipment.
@@ -39,6 +41,8 @@ When using an image editor/generator for transparency, use this instruction unle
 - No neighboring sprite or partial equipment is present.
 - Transparent regions contain real alpha rather than white, black, or checkerboard pixels.
 - Edge pixels have no light/dark matte halo.
+
+For clothing-sensitive variants, compare garment construction and coverage to the source; use [garment-fit-and-coverage.md](garment-fit-and-coverage.md). Record original-relative fidelity separately from set consistency. Require both before expansion.
 
 ## Structural QA
 
