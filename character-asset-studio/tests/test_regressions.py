@@ -45,8 +45,7 @@ class AssetQATests(unittest.TestCase):
         for fragment in ("width", "safe margin", "canvas edge"):
             self.assertTrue(any(fragment in msg for msg in report["issues"]))
 
-    @unittest.expectedFailure
-    def test_known_gap_white_matte_halo(self):
+    def test_white_matte_halo(self):
         # A semi-transparent white border around an otherwise dark solid asset.
         image = Image.new("RGBA", (64, 64))
         image.paste((255, 255, 255, 128), (11, 11, 53, 53))

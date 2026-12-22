@@ -52,7 +52,7 @@ Run:
 python3 scripts/asset_qa.py <file-or-directory> --expected-width 2048 --expected-height 2048 --min-padding 16 --report report.json
 ```
 
-Omit expected dimensions when inspecting heterogeneous masters. The script reports format, dimensions, alpha range, visible bounding box, padding, edge contact, and likely opaque-background failures.
+Omit expected dimensions when inspecting heterogeneous masters. Select the actual background contract (transparent by default, opaque for full-bleed scenes). The script also flags candidate neutral matte halos and regular opaque checkerboard corners. Use [visual-qa.md](visual-qa.md) for perceptual palette QA, same-view comparisons, background previews, conservative fringe correction and the matched review gate. Automated results are evidence for review, not an approval.
 
 ## Export rules
 
