@@ -28,6 +28,8 @@ For head-follow interaction, preserve the character's screen-space footprint and
 
 ## 3D source
 
+For existing GLB files, use the read-only inspector described in [local-integrations.md](local-integrations.md). It is not an automated reconstruction or rigging engine.
+
 Keep:
 
 - editable source such as `.blend`;

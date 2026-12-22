@@ -47,6 +47,8 @@ For a single correction, keep the gate proportional: show the corrected asset an
 
 ## Tool selection
 
+Use [local-integrations.md](references/local-integrations.md) only when the user requests optional local inference or GLB inspection; default to host tools and do not install or download anything automatically.
+
 - Use image generation/editing for raster illustration, pose changes, localized correction, or transparent cutouts.
 - Use masks or localized editing when only one region is defective; preserve approved regions unchanged.
 - Use deterministic image tools for resizing, compositing, padding, alpha cleanup, sheet assembly, and format conversion.
