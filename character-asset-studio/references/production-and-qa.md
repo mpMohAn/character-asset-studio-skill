@@ -93,3 +93,19 @@ Create a reproducible ZIP with hashes:
 ```bash
 python3 scripts/asset_pipeline.py package exports package.zip --manifest project.json
 ```
+
+## Production requirements
+
+- Use sketch, silhouette, or line-art approval before rendering only when the design or interaction is new, unclear, or geometrically complex.
+- Generate each final character variant separately at a generous master resolution. Assemble sheets only from approved individual assets.
+- Make pose and gesture support the expression and equipment. Avoid repeating the same hands, shoulders, or stance when their meaning changes.
+- Perform background removal as a separate edit after generation when clean transparency is required. A checkerboard appearance is not proof of alpha transparency.
+- Use deterministic processing for canvas size, alignment, padding, alpha checks, filenames, contact sheets, and ZIP packaging.
+- Never deliver a raw generated transparent asset when its visible bounds touch the canvas edge. Normalize it to the output contract, rerun QA, and deliver only the normalized file.
+- For work that may exceed one execution quota, divide the matrix into idempotent chunks and checkpoint after every completed asset.
+- Prefer layered/vector composition for rigid recurring accessories when exact reuse matters.
+- Prefer a 3D source or proxy for repeated angle changes, vehicles, hard-surface equipment, or animation-ready deliverables.
+
+## Matched skill-versus-baseline comparison
+
+For requested skill-versus-baseline tests, keep the reference, requested change, export contract, and model/tool constant. Show the final results next to each other in one labeled comparison sheet, with **With skill** on the left and **Without skill** on the right. Embed that comparison image directly in the final response, then place the concise assessment table immediately below it. Do not deliver only the table, a file link, or two images shown separately, and do not make the user correlate outputs across earlier messages.

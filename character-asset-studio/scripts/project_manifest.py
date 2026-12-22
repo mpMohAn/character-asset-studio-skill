@@ -46,6 +46,30 @@ def validate_project(data: dict) -> list[str]:
     for field in PROJECT_LISTS:
         if not isinstance(data.get(field), list):
             issues.append(f"{field} must be an array")
+    # Optional DNA index; legacy project documents remain valid.
+    if "assets" in data:
+        assets = data["assets"]
+        if not isinstance(assets, list):
+            issues.append("assets must be an array")
+        else:
+            seen = set()
+            for index, entry in enumerate(assets):
+                prefix = f"assets[{index}]"
+                if not isinstance(entry, dict):
+                    issues.append(f"{prefix} must be an object")
+                    continue
+                required = ("assetId", "kind", "version", "specRef")
+                if not all(isinstance(entry.get(key), str) and entry[key].strip() for key in required):
+                    issues.append(f"{prefix} needs assetId, kind, version and specRef")
+                    continue
+                if not ID_PATTERN.fullmatch(entry["assetId"]) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", entry["version"]):
+                    issues.append(f"{prefix} has invalid asset ID or version")
+                if entry["kind"] not in {"character", "creature", "equipment", "vehicle", "environment", "prop", "vfx", "sprite"}:
+                    issues.append(f"{prefix} has unknown kind")
+                key = (entry["assetId"], entry["version"])
+                if key in seen:
+                    issues.append(f"{prefix} duplicate asset ID/version")
+                seen.add(key)
     variant_ids = [item.get("variantId") for item in data.get("variants", []) if isinstance(item, dict)]
     duplicate_variants = sorted({item for item in variant_ids if item and variant_ids.count(item) > 1})
     if duplicate_variants:
@@ -67,7 +91,7 @@ def initialize(template: Path, output: Path, project_id: str, name: str) -> None
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     for relative in (
-        "originals", "masters/characters", "masters/equipment", "masters/scenes",
+        "originals", "masters/characters", "masters/equipment", "masters/scenes", "masters/assets",
         "work/generations", "work/corrections", "approved", "exports", "reports", "packages",
     ):
         (output.parent / relative).mkdir(parents=True, exist_ok=True)

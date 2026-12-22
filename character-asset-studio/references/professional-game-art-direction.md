@@ -94,3 +94,8 @@ Verify focal order, silhouette clarity, value grouping, negative space, depth, t
 Confirm the frame has a deliberate visual hook: a compelling face, gesture, shape, contrast, relationship, or story question. Attractive does not mean adding detail; it means controlling attention and emotion.
 
 Record failures as targeted revisions such as `redirect C gaze toward map`, `lower contrast on weapon rack`, or `remove redundant foreground crates`. Avoid vague instructions such as `make cinematic` or `make professional`.
+
+## Production requirements
+
+- Art-direct the whole frame as a professional game designer would. Coordinate gaze, facing, action, expression, silhouette, hierarchy, props, environment, and lighting around one readable story beat; reject technically valid but visually unrelated character placements.
+- Remove anything that does not strengthen character, story, gameplay readability, world-building, navigation, or mood. More detail is not automatically better.

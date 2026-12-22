@@ -125,3 +125,8 @@ Reject or repair when:
 - added lens flare, grain, bloom, blur, or Dutch angle has no narrative purpose.
 
 Record camera and equipment decisions in the job or cast manifest so retries and revisions preserve continuity.
+
+## Production requirements
+
+- Choose lens, focal length, camera distance, height, angle, focus, depth of field, shutter behavior, and movement from the intended story and action. Do not add camera terminology that has no visible consequence.
+- Resolve the locked character and equipment versions and their attachment/grip anchors before designing the pose. Identify equipment before designing the pose. Determine ownership, function, geometry, weight, material, handedness, grip, active state, contacts, and tactical use; then make the body respond to it.

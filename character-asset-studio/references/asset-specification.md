@@ -1,6 +1,6 @@
 # Asset Specification
 
-Use this reference when defining, extracting, approving, or versioning reusable character and equipment masters.
+Use this reference for detailed legacy character and equipment masters. For universal DNA and non-humanoid domains, start with [asset-dna.md](asset-dna.md). DNA does not replace detailed legacy locks when a workflow requires them.
 
 Use `assets/templates/character.template.json` and `assets/templates/equipment.template.json` for versioned, machine-checkable specifications. A source image alone is not a lock: record the reference, measured relationships, colors, shapes, style, and behavior, then approve the lock before producing action variants.
 

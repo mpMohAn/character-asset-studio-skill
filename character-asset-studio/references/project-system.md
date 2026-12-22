@@ -4,7 +4,7 @@ Use this reference for project manifests, approvals, account storage, long-runni
 
 ## Canonical project model
 
-Use `assets/templates/project.template.json` as the starting point. A project owns references to versioned characters, expressions, poses, equipment, scenes, export profiles, label definitions, variants, jobs, and packages. Files remain immutable once approved; revisions create new versions.
+Use `assets/templates/project.template.json` as the starting point. A project owns references to versioned characters, expressions, poses, equipment, scenes, export profiles, label definitions, variants, jobs, and packages. Files remain immutable once approved; revisions create new versions. The optional `assets` list indexes DNA documents with assetId, kind, version and specRef; older projects without this list still validate. Keep DNA specs under masters/assets/ and use the DNA validator separately to inspect each document.
 
 Recommended project layout:
 
@@ -12,7 +12,7 @@ Recommended project layout:
 project/
   project.json
   originals/
-  masters/{characters,equipment,scenes}/
+  masters/{characters,equipment,scenes,assets}/
   work/{generations,corrections}/
   approved/
   exports/
