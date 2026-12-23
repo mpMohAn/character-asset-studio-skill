@@ -1,10 +1,32 @@
 # Character Asset Studio
 
-Character Asset Studio is a reusable ChatGPT and Codex skill for producing consistent character assets, pose and expression variants, multi-character scenes, equipment, clothing, vehicles, sprites, and mascots.
+Character Asset Studio is a reusable ChatGPT and Codex skill for producing consistent character assets, pose and expression variants, multi-character scenes, equipment, clothing, creatures, vehicles, props, environments, VFX, sprites, and mascots.
 
 It adds a structured production workflow around image generation: identity and style locks, palette extraction, physical behavior, professional game-art direction, camera planning, equipment choreography, quality checks, and resumable project state.
 
 > **Distribution status:** the skill is complete and usable by developers today. A skills-only ChatGPT plugin is the next packaging step. The plugin will provide the user-friendly installation route while keeping the skill itself unchanged.
+
+## CAS 2.0 development preview (Phases 0–5)
+
+This branch contains the 2D-first modular architecture, not a published plugin update.
+
+| Capability | Implementation |
+| --- | --- |
+| Universal Asset DNA | Eight domain templates, JSON Schema, lock/variant validation and backward-compatible project index |
+| Visual QA | Alpha/matte/checkerboard heuristics, optional CIEDE2000 palette and matched-view checks, four-background preview, conservative repair |
+| Game exports | Deterministic MaxRects atlas, pivots, frame timing/events, APNG preview, PixiJS/Phaser-oriented JSON and Godot/Unity interchange layouts |
+| Optional local adapters | Experimental MFlux/BiRefNet/OpenCLIP adapters (blocked until exact weight artifacts are independently verified), manual mask cutout, optional PyMatting, read-only GLB inspection |
+
+Core scripts need Python 3.10+ and Pillow (see requirements.txt); model runtimes are optional and installed separately. No models or paid APIs are bundled. The existing detailed character/equipment/fusion contracts remain separate and compatible. 
+
+```bash
+python3 -m unittest discover -s character-asset-studio/tests -v
+python3 character-asset-studio/scripts/local_ai.py doctor
+```
+
+See [Asset DNA](character-asset-studio/references/asset-dna.md), [visual QA](character-asset-studio/references/visual-qa.md), [game export](character-asset-studio/references/game-asset-export.md), and [local integrations](character-asset-studio/references/local-integrations.md).
+
+Phase 5 hardening binds approval receipts to source/spec hashes, validates referenced masters, rejects cross-page clips instead of dropping them, verifies all emitted metadata and previews, and adds broader alpha/edge/palette/grid QA. Run the automated tests, targeted mutation audit (`python character-asset-studio/tests/mutation_audit.py`) and optional real Godot headless smoke (`python character-asset-studio/tests/engine_smoke.py`). CI covers Pillow-only and NumPy environments. Real local model inference, M1 memory/performance, rendered gameplay and other game engines remain unverified. Godot/Unity files are interchange layouts, not native importers; no automatic 3D reconstruction or skeletal rigging is claimed. The repository's release license remains an owner decision.
 
 ## Install in ChatGPT
 

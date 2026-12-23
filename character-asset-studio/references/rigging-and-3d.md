@@ -1,6 +1,6 @@
 # Rigging and 3D
 
-Read this reference for interactive mascots, multiple angles, animation, games, vehicles, or VFX.
+Read this reference for interactive mascots, multiple angles, animation design, games, vehicles, or VFX. For packing approved raster frames, pivots, timing, and engine metadata, use [game-asset-export.md](game-asset-export.md).
 
 ## Choose the representation
 
@@ -27,6 +27,8 @@ Separate at least the parts that need independent movement or occlusion: head, p
 For head-follow interaction, preserve the character's screen-space footprint and ground position across states. Test idle, extreme look directions, click reaction, and return-to-idle without layout jumps.
 
 ## 3D source
+
+For existing GLB files, use the read-only inspector described in [local-integrations.md](local-integrations.md). It is not an automated reconstruction or rigging engine.
 
 Keep:
 

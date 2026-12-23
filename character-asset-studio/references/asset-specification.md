@@ -1,6 +1,6 @@
 # Asset Specification
 
-Use this reference when defining, extracting, approving, or versioning reusable character and equipment masters.
+Use this reference for detailed legacy character and equipment masters. For universal DNA and non-humanoid domains, start with [asset-dna.md](asset-dna.md). DNA does not replace detailed legacy locks when a workflow requires them.
 
 Use `assets/templates/character.template.json` and `assets/templates/equipment.template.json` for versioned, machine-checkable specifications. A source image alone is not a lock: record the reference, measured relationships, colors, shapes, style, and behavior, then approve the lock before producing action variants.
 
@@ -17,6 +17,8 @@ Record the approved:
 - outline, shading, material, and rendering style;
 - expression map with stable names and ordering;
 - attachment landmarks for head, eyes, ears, neck, hands, waist, feet, back, and vehicle seat.
+
+Before registering a source-derived master, use [reference-reconstruction.md](reference-reconstruction.md) to record the change budget, observed proportions, garment topology and uncertain hidden details.
 
 ## Detailed body and clothing record
 
@@ -37,6 +39,8 @@ Shadows are a rendering response to a scene's light, pose, and contact. Keep bas
 Do not infer a tooth, garment, ornament, or facial detail that is absent from the selected expression reference.
 
 Extract the palette from the approved source before producing variants. Separate foreground colors from background colors; do not allow an old background color to become part of the character palette after extraction. Record exact values for identity-critical colors such as eye, skin, markings, equipment symbols, and primary clothing.
+
+For clothing-sensitive work, use schema 1.3 and [garment-fit-and-coverage.md](garment-fit-and-coverage.md) for neckline, back, collar, waist/hip and motion-sensitive fit. Legacy 1.2 specs remain supported.
 
 ## Equipment master
 

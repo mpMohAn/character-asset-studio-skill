@@ -4,7 +4,9 @@ Use this reference for generation, editing, background removal, correction, expo
 
 ## Production sequence
 
-1. Freeze the output contract and selected master versions.
+For reference-derived assets, complete the canonical master workflow in [reference-reconstruction.md](reference-reconstruction.md) before batch expansion.
+
+1. Freeze the output contract, selected master versions, and explicit locked, allowed-to-change and inferred properties.
 2. Extract, review, and freeze the source palette before writing the generation prompt.
 3. Freeze applicable physical properties and the intended instant in time.
 4. Choose a pose whose gesture supports both expression and equipment.
@@ -40,6 +42,8 @@ When using an image editor/generator for transparency, use this instruction unle
 - Transparent regions contain real alpha rather than white, black, or checkerboard pixels.
 - Edge pixels have no light/dark matte halo.
 
+For clothing-sensitive variants, compare garment construction and coverage to the source; use [garment-fit-and-coverage.md](garment-fit-and-coverage.md). Record original-relative fidelity separately from set consistency. Require both before expansion.
+
 ## Structural QA
 
 Run:
@@ -48,7 +52,7 @@ Run:
 python3 scripts/asset_qa.py <file-or-directory> --expected-width 2048 --expected-height 2048 --min-padding 16 --report report.json
 ```
 
-Omit expected dimensions when inspecting heterogeneous masters. The script reports format, dimensions, alpha range, visible bounding box, padding, edge contact, and likely opaque-background failures.
+Omit expected dimensions when inspecting heterogeneous masters. Select the actual background contract (transparent by default, opaque for full-bleed scenes). The script also flags candidate neutral matte halos and regular opaque checkerboard corners. Use [visual-qa.md](visual-qa.md) for perceptual palette QA, same-view comparisons, background previews, conservative fringe correction and the matched review gate. Automated results are evidence for review, not an approval.
 
 ## Export rules
 
@@ -78,6 +82,8 @@ python3 scripts/asset_pipeline.py compare with-skill.png without-skill.png compa
 
 Keep **With skill** on the left and **Without skill** on the right. Use the same source reference, requested change, generator/model, aspect ratio, and transparency contract for both runs. The baseline prompt may omit the skill's controls, but must not change the target outcome. Embed the comparison sheet in the final response before the assessment table; a textual statement that it was created, a standalone link, or separately displayed generations does not satisfy the comparison contract.
 
+For game-ready atlas/animation exports, use [game-asset-export.md](game-asset-export.md); a contact sheet is not a texture atlas.
+
 Build a contact sheet from approved individual exports:
 
 ```bash
@@ -89,3 +95,19 @@ Create a reproducible ZIP with hashes:
 ```bash
 python3 scripts/asset_pipeline.py package exports package.zip --manifest project.json
 ```
+
+## Production requirements
+
+- Use sketch, silhouette, or line-art approval before rendering only when the design or interaction is new, unclear, or geometrically complex.
+- Generate each final character variant separately at a generous master resolution. Assemble sheets only from approved individual assets.
+- Make pose and gesture support the expression and equipment. Avoid repeating the same hands, shoulders, or stance when their meaning changes.
+- Perform background removal as a separate edit after generation when clean transparency is required. A checkerboard appearance is not proof of alpha transparency.
+- Use deterministic processing for canvas size, alignment, padding, alpha checks, filenames, contact sheets, and ZIP packaging.
+- Never deliver a raw generated transparent asset when its visible bounds touch the canvas edge. Normalize it to the output contract, rerun QA, and deliver only the normalized file.
+- For work that may exceed one execution quota, divide the matrix into idempotent chunks and checkpoint after every completed asset.
+- Prefer layered/vector composition for rigid recurring accessories when exact reuse matters.
+- Prefer a 3D source or proxy for repeated angle changes, vehicles, hard-surface equipment, or animation-ready deliverables.
+
+## Matched skill-versus-baseline comparison
+
+For requested skill-versus-baseline tests, keep the reference, requested change, export contract, and model/tool constant. Show the final results next to each other in one labeled comparison sheet, with **With skill** on the left and **Without skill** on the right. Embed that comparison image directly in the final response, then place the concise assessment table immediately below it. Do not deliver only the table, a file link, or two images shown separately, and do not make the user correlate outputs across earlier messages.
