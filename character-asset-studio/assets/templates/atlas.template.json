@@ -1,20 +1,23 @@
 {
   "schemaVersion": "1.0.0",
   "atlasId": "character.example",
+  "alphaThreshold": 1,
   "frames": [
     {
       "id": "idle-01",
       "file": "approved/idle-01.png",
-      "master": {"assetId": "character.example", "version": "1.0.0"},
+      "master": {"assetId": "character.example", "version": "1.0.0", "specRef": "masters/assets/character.json", "sha256": ""},
       "approved": false,
+      "approval": {"by": "", "at": "", "sha256": ""},
       "pivotPx": [150, 292],
       "durationMs": 120
     },
     {
       "id": "idle-02",
       "file": "approved/idle-02.png",
-      "master": {"assetId": "character.example", "version": "1.0.0"},
+      "master": {"assetId": "character.example", "version": "1.0.0", "specRef": "masters/assets/character.json", "sha256": ""},
       "approved": false,
+      "approval": {"by": "", "at": "", "sha256": ""},
       "pivotPx": [150, 292],
       "durationMs": 180
     }

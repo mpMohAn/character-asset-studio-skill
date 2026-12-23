@@ -208,6 +208,16 @@
         },
         "productionLock": {
           "type": "boolean"
+        },
+        "receipt": {
+          "type": "object",
+          "properties": {
+            "by": {"type": "string", "pattern": "\\S"},
+            "at": {"type": "string", "pattern": "\\S"},
+            "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+          },
+          "required": ["by", "at", "sha256"],
+          "additionalProperties": false
         }
       },
       "required": [

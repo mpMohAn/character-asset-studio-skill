@@ -97,6 +97,25 @@ def initialize(template: Path, output: Path, project_id: str, name: str) -> None
         (output.parent / relative).mkdir(parents=True, exist_ok=True)
 
 
+def validate_references(data, root):
+    from asset_dna import validate
+    issues=[]
+    for entry in data.get("assets",[]):
+        ref=Path(entry["specRef"])
+        target=(root/ref).resolve()
+        if ref.is_absolute() or not target.is_relative_to(root.resolve()) or not target.is_file():
+            issues.append(f"{entry['assetId']}: missing or out-of-project specRef")
+            continue
+        try:
+            spec=load_json(target)
+            errors=validate(spec)
+            if errors or any(spec.get(k)!=entry[k] for k in ("assetId","version","kind")):
+                issues.append(f"{entry['assetId']}: invalid spec or mismatched identity/version/kind")
+        except (ValueError,OSError,KeyError,TypeError) as exc:
+            issues.append(f"{entry['assetId']}: cannot read spec: {exc}")
+    return issues
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -124,6 +143,8 @@ def main() -> int:
     try:
         data = load_json(args.manifest)
         issues = validate_project(data)
+        if not issues:
+            issues += validate_references(data,args.manifest.parent)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(str(exc), file=sys.stderr)
         return 1

@@ -1,6 +1,7 @@
 """Test local adapter contracts without downloading model weights."""
 import argparse
 import json
+import os
 import struct
 import tempfile
 import types
@@ -33,9 +34,14 @@ class AdapterTests(unittest.TestCase):
 
     def test_license_and_hash_gate(self):
         self.save()
+        with self.assertRaisesRegex(ValueError,"trusted catalogue"):
+            local.receipt(self.path,"birefnet-onnx")
+        trusted=patch.object(local,"TRUSTED_MODELS",(self.record.copy(),))
+        trusted.start();self.addCleanup(trusted.stop)
         self.assertEqual(local.receipt(self.path,"birefnet-onnx")[1],self.model)
         for field,value in (("license","CC-BY-NC-4.0"),("licenseReviewed",False),("sha256","0"*64),
-                            ("adapter","openclip"),("selfContained",False)):
+                            ("adapter","openclip"),("selfContained",False),("licenseUrl","http://example.invalid/license"),
+                            ("modelId","untrusted-model")):
             with self.subTest(field=field):
                 before=self.record[field];self.record[field]=value;self.save()
                 with self.assertRaises(ValueError):local.receipt(self.path,"birefnet-onnx")
@@ -63,7 +69,8 @@ class AdapterTests(unittest.TestCase):
         help_text="--model --base-model --prompt --width --height --seed --steps --output --low-ram"
         prompt="text ; echo not a shell command"
         result=local.generation_command("mflux-generate",help_text,self.root,prompt,512,512,42,4,self.root/"output.png")
-        self.assertEqual(result[result.index("--prompt")+1],prompt)
+        self.assertIn("--prompt="+prompt,result)
+        self.assertIn("--prompt=--output",local.generation_command("mflux-generate",help_text,self.root,"--output",512,512,42,4,self.root/"out"))
         self.assertIn("--low-ram",result)
         with self.assertRaises(ValueError):local.generation_command("mflux-generate","--model",self.root,prompt,512,512,42,4,self.root/"out")
         with self.assertRaises(ValueError):local.generation_command("mflux-generate",help_text,self.root,prompt,2048,2048,42,4,self.root/"out")
@@ -81,7 +88,7 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(kwargs["env"]["HF_HUB_OFFLINE"],"1")
             Image.new("RGB",(512,512)).save(command[command.index("--output")+1])
             return types.SimpleNamespace(returncode=0,stdout="",stderr="")
-        with patch.object(local,"apple_silicon",return_value=True),patch.object(local.shutil,"which",return_value="mflux-generate"),patch.object(local.subprocess,"run",side_effect=fake_run):
+        with patch.object(local,"TRUSTED_MODELS",(self.record.copy(),)),patch.object(local,"apple_silicon",return_value=True),patch.object(local.shutil,"which",return_value="mflux-generate"),patch.object(local.subprocess,"run",side_effect=fake_run):
             result=local.generate(args)
             self.assertEqual(result["seed"],42)
             self.assertTrue((args.output/"receipt.json").is_file())
@@ -118,7 +125,7 @@ class AdapterTests(unittest.TestCase):
         class FakeSession:
             def __init__(self,*a,**kw):
                 if kw["providers"]!=["CPUExecutionProvider"]:raise AssertionError("CPU only")
-            def get_inputs(self):return [types.SimpleNamespace(shape=[1,3,1024,1024],type="tensor(float)",name="image")]
+            def get_inputs(self):return [types.SimpleNamespace(shape=["batch",3,1024,1024],type="tensor(float)",name="image")]
             def run(self,_,inputs):
                 assert inputs["image"].shape==(1,3,1024,1024)
                 return [np.array([[[[-20,20],[-20,20]]]],dtype=np.float32)]
@@ -176,11 +183,25 @@ class AdapterTests(unittest.TestCase):
             return network,None,lambda im: im
         fake_clip=types.SimpleNamespace(create_model_and_transforms=create)
         args=argparse.Namespace(receipt=self.path,reference=a,candidate=b,device="cpu",threshold=.5)
-        with patch.dict("sys.modules",{"torch":fake_torch,"open_clip":fake_clip}),patch.object(local,"doctor",return_value={"adapters":{"openclip":{"runtimeDetected":True}}}):
+        with patch.object(local,"TRUSTED_MODELS",(self.record.copy(),)),patch.dict("sys.modules",{"torch":fake_torch,"open_clip":fake_clip}),patch.object(local,"doctor",return_value={"adapters":{"openclip":{"runtimeDetected":True}}}):
             result=local.similarity(args)
         self.assertEqual(result["cosineSimilarity"],0)
         self.assertTrue(result["belowThreshold"])
         self.assertEqual(result["status"],"review")
+
+    def test_environment_allowlist(self):
+        with patch.dict(os.environ,{"AWS_SECRET_ACCESS_KEY":"test","GITHUB_TOKEN":"test","HTTP_PROXY":"test","CUSTOM_SECRET":"test"}):
+            env=local.offline_env()
+        for name in ("AWS_SECRET_ACCESS_KEY","GITHUB_TOKEN","HTTP_PROXY","CUSTOM_SECRET"):
+            self.assertNotIn(name,env)
+        self.assertEqual(env["HF_HUB_OFFLINE"],"1")
+
+    def test_https_independent_of_catalogue(self):
+        self.record["licenseUrl"]="http://example.invalid/license"
+        self.save()
+        with patch.object(local,"TRUSTED_MODELS",(self.record.copy(),)):
+            with self.assertRaisesRegex(ValueError,"HTTPS"):
+                local.receipt(self.path,"birefnet-onnx")
 
 
 def write_glb(path,data,binary=b""):

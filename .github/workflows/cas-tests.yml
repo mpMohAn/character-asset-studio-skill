@@ -1,0 +1,35 @@
+name: CAS tests
+on:
+  push:
+    branches: [main, 'cas-v2-*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+        numpy: ['without', 'with']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt 'coverage>=7,<8'
+      - if: matrix.numpy == 'with'
+        run: python -m pip install 'numpy>=1.24,<3'
+      - run: python -m compileall -q character-asset-studio
+      - run: python -m pip check
+      - name: Run tests and check skips
+        env:
+          EXPECT_NUMPY: ${{ matrix.numpy }}
+        run: |
+          python -m coverage run --branch --source=character-asset-studio/scripts character-asset-studio/tests/run_ci.py
+          python -m coverage report --show-missing --fail-under=65
+      - if: matrix.python == '3.12' && matrix.numpy == 'with'
+        name: Targeted mutation audit
+        run: python character-asset-studio/tests/mutation_audit.py

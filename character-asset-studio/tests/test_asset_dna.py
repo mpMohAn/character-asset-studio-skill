@@ -62,10 +62,20 @@ class DNATests(unittest.TestCase):
     def test_approval_and_archived_gates(self):
         data = locked("creature")
         self.assertTrue(dna.validate(data, final=True))
+        inconsistent=copy.deepcopy(data)
+        inconsistent["approval"].update(designLock=False,productionLock=True)
+        self.assertIn("production lock requires design lock",dna.validate(inconsistent))
         data["status"] = "production-approved"
         data["approval"]["productionLock"] = True
+        self.assertTrue(dna.validate(data,final=True))
+        data["approval"]["receipt"]={"by":"reviewer","at":"2026-12-22T00:00:00Z","sha256":dna.approval_digest(data)}
         self.assertEqual(dna.validate(data, final=True), [])
+        changed=copy.deepcopy(data);changed["approval"]["productionLock"]=False
+        self.assertTrue(any("final approval requires" in issue for issue in dna.validate(changed,final=True)))
+        changed=copy.deepcopy(data);changed["style"]["medium"]="changed"
+        self.assertTrue(dna.validate(changed,final=True))
         data["status"] = "archived"
+        self.assertEqual(dna.validate(data), [])
         self.assertTrue(dna.validate(data, ready=True))
 
     def test_physical_properties_lock(self):
@@ -86,6 +96,19 @@ class DNATests(unittest.TestCase):
         variant["version"] = "2.0.0"
         self.assertTrue(dna.compare_variant(master, variant))
 
+    def test_exact_patterns_and_variant_status(self):
+        data=locked("character")
+        for field,value in (("assetId","kaia\n"),("version","1.0.0\n")):
+            changed=copy.deepcopy(data);changed[field]=value
+            self.assertTrue(dna.validate(changed))
+        changed=copy.deepcopy(data);changed["palette"][0]["hex"]+="\n"
+        self.assertTrue(dna.validate(changed))
+        for status in ("draft","archived"):
+            changed=copy.deepcopy(data);changed["status"]=status
+            self.assertTrue(dna.compare_variant(data,changed))
+        changed=copy.deepcopy(data);changed["physicalProperties"]={"massClass":"heavy"}
+        self.assertTrue(dna.compare_variant(data,changed))
+
     def test_cli_draft_ready_exit_codes(self):
         path = ROOT / "assets/templates/dna-vehicle.template.json"
         cmd = [sys.executable, str(ROOT / "scripts/asset_dna.py"), str(path)]
@@ -101,3 +124,17 @@ class DNATests(unittest.TestCase):
         self.assertEqual(manifest.validate_project(project), [])
         project["assets"].append(entry.copy())
         self.assertTrue(any("duplicate asset" in issue for issue in manifest.validate_project(project)))
+
+    def test_project_reference_validation(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            spec=locked("vehicle")
+            entry={"assetId":spec["assetId"],"kind":"vehicle","version":spec["version"],"specRef":"vehicle.json"}
+            project={"assets":[entry]}
+            self.assertTrue(manifest.validate_references(project,root))
+            (root/"vehicle.json").write_text(json.dumps(spec))
+            self.assertEqual(manifest.validate_references(project,root),[])
+            entry["version"]="9.0.0"
+            self.assertTrue(manifest.validate_references(project,root))

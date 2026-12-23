@@ -9,9 +9,11 @@ import re
 import shutil
 import sys
 import tempfile
+import io
 from pathlib import Path
 
 from PIL import Image
+from asset_dna import validate as validate_dna
 
 ID = re.compile(r"^[a-z0-9][a-z0-9_.-]*$")
 MAX_FRAMES = 2048
@@ -43,10 +45,12 @@ def read_manifest(path):
     if not isinstance(data,dict) or data.get("schemaVersion") != "1.0.0":
         raise ValueError("unsupported atlas manifest schemaVersion")
     name = safe_id(data.get("atlasId"))
+    threshold = integer(data.get("alphaThreshold",1),1,255,"alphaThreshold")
     entries = data.get("frames")
     if not isinstance(entries,list) or not 1 <= len(entries) <= MAX_FRAMES:
         raise ValueError(f"frames must contain 1..{MAX_FRAMES} entries")
     frames = {}
+    masters = {}
     pixel_budget = 0
     for item in entries:
         if not isinstance(item,dict):
@@ -57,13 +61,21 @@ def read_manifest(path):
         if item.get("approved") is not True:
             raise ValueError(f"frame {key} is not marked approved")
         path_in = relative_file(path.parent,item.get("file"))
-        with Image.open(path_in) as opened:
+        if path_in.stat().st_size > 128*1024*1024:
+            raise ValueError(f"{key}: compressed source exceeds 128 MiB")
+        raw = path_in.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        approval = item.get("approval")
+        if not isinstance(approval,dict) or approval.get("sha256")!=digest or not all(
+                isinstance(approval.get(k),str) and approval[k].strip() for k in ("by","at")):
+            raise ValueError(f"{key}: approval must bind exact source bytes and record by/at")
+        with Image.open(io.BytesIO(raw)) as opened:
             if opened.format not in ("PNG","WEBP") or getattr(opened,"n_frames",1) != 1:
                 raise ValueError(f"{key}: expected single-frame PNG/WebP")
             if opened.width*opened.height > 16_777_216:
                 raise ValueError(f"{key}: source canvas exceeds 16 megapixels")
             image = opened.convert("RGBA")
-        box = image.getchannel("A").getbbox()
+        box = image.getchannel("A").point(lambda a:255 if a>=threshold else 0).getbbox()
         if box is None:
             raise ValueError(f"{key}: fully transparent frame")
         pivot = item.get("pivotPx")
@@ -75,10 +87,20 @@ def read_manifest(path):
         if not isinstance(origin,dict) or not all(isinstance(origin.get(k),str) and origin[k].strip()
                 for k in ("assetId","version")):
             raise ValueError(f"{key}: exact master assetId/version required")
+        spec=relative_file(path.parent,origin.get("specRef"))
+        if spec not in masters:
+            raw_spec=spec.read_bytes()
+            master=json.loads(raw_spec)
+            if validate_dna(master,ready=True):
+                raise ValueError(f"{key}: master spec is not production-ready")
+            masters[spec]=(master,hashlib.sha256(raw_spec).hexdigest())
+        master,master_hash=masters[spec]
+        if any(master[k]!=origin[k] for k in ("assetId","version")) or origin.get("sha256")!=master_hash:
+            raise ValueError(f"{key}: master spec identity/version/hash mismatch")
         pixel_budget += (box[2]-box[0])*(box[3]-box[1])
         if pixel_budget > 64_000_000:
             raise ValueError("trimmed frames exceed 64 megapixel batch budget; split into atlas sets")
-        frames[key] = {"source":item["file"],"sha256":hashlib.sha256(path_in.read_bytes()).hexdigest(),
+        frames[key] = {"source":item["file"],"sha256":digest,"approval":approval,"alphaThreshold":threshold,
             "sourceSize":{"w":image.width,"h":image.height},"spriteSourceSize":{"x":box[0],"y":box[1],
             "w":box[2]-box[0],"h":box[3]-box[1]},"pivotPx":[px,py],
             "anchor":{"x":px/image.width,"y":py/image.height},"durationMs":duration,
@@ -138,19 +160,25 @@ def contains(a,b):
 
 
 def split_free(free,used):
-    result=[]
+    unchanged=[]
+    generated=[]
     X,Y,W,H=used
     for rect in free:
         if not intersect(rect,used):
-            result.append(rect)
+            unchanged.append(rect)
             continue
         x,y,w,h=rect
-        if X>x: result.append((x,y,X-x,h))
-        if X+W<x+w: result.append((X+W,y,x+w-X-W,h))
-        if Y>y: result.append((x,y,w,Y-y))
-        if Y+H<y+h: result.append((x,Y+H,w,y+h-Y-H))
-    unique=sorted(set(result))
-    return [r for r in unique if not any(r!=s and contains(s,r) for s in unique)]
+        if X>x: generated.append((x,y,X-x,h))
+        if X+W<x+w: generated.append((X+W,y,x+w-X-W,h))
+        if Y>y: generated.append((x,y,w,Y-y))
+        if Y+H<y+h: generated.append((x,Y+H,w,y+h-Y-H))
+    # Existing free rectangles are already mutually non-contained. A newly
+    # split rectangle is inside its former rectangle, so it cannot contain
+    # an unchanged rectangle. Only generated rectangles need pruning.
+    old=set(unchanged)
+    new=set(generated)-old
+    candidates=old|new
+    return sorted(old|{r for r in new if not any(r!=s and contains(s,r) for s in candidates)})
 
 
 def layout(frames,max_size,padding,extrude):
@@ -244,6 +272,10 @@ def pack(manifest,output,max_size=2048,padding=2,extrude=2,previews=False):
         raise FileExistsError(f"refusing to overwrite {output}")
     name,frames,clips=read_manifest(manifest)
     pages=layout(frames,max_size,padding,extrude)
+    frame_pages={key:i for i,page in enumerate(pages) for key,_ in page["used"]}
+    for key,clip in clips.items():
+        if len({frame_pages[r["frameId"]] for r in clip["timeline"]})>1:
+            raise ValueError(f"{key}: animation spans atlas pages; pack clips separately or increase max-size")
     output.parent.mkdir(parents=True,exist_ok=True)
     stage=Path(tempfile.mkdtemp(prefix=".cas-atlas-",dir=output.parent))
     try:
@@ -289,8 +321,12 @@ def pack(manifest,output,max_size=2048,padding=2,extrude=2,previews=False):
         if previews:
             for key,clip in clips.items():
                 clip["preview"]=animation_preview(stage/f"preview-{key}.png",clip,frames)
+                clip["preview"]["sha256"]=hashlib.sha256((stage/clip["preview"]["file"]).read_bytes()).hexdigest()
         write_json(stage/"atlas.json",meta)
         write_json(stage/"phaser-multiatlas.json",{"textures":phaser})
+        # Phaser consumes texture metadata, not native animation objects. Keep a
+        # separate explicit animation contract for application-side registration.
+        write_json(stage/"animations.json",{"schemaVersion":"1.0.0","animations":clips})
         for engine,records in layouts.items():
             write_json(stage/f"{engine}-layout.json",{"schemaVersion":"1.0.0","frames":records,"animations":clips})
         verify(manifest,stage)
@@ -312,6 +348,7 @@ def verify(manifest,output):
         raise ValueError("atlas identity/frame list mismatch")
     if set(data["animations"])!=set(clips):
         raise ValueError("animation list mismatch")
+    layouts={"godot":{},"unity":{}}
     for key,clip in clips.items():
         actual=dict(data["animations"][key]); actual.pop("preview",None)
         if actual!=clip:
@@ -329,16 +366,22 @@ def verify(manifest,output):
         if atlas.size!=(page["width"],page["height"]):
             raise ValueError("atlas page size mismatch")
         allocations=[]
-        engine_frames=json.loads(relative_file(output,page["metadata"]).read_text(encoding="utf-8"))["frames"]
+        engine_data=json.loads(relative_file(output,page["metadata"]).read_text(encoding="utf-8"))
+        engine_frames=engine_data["frames"]
         expected_keys={key for key,f in data["frames"].items() if f["page"]==index}
         if set(engine_frames)!=expected_keys:
             raise ValueError("engine frame list mismatch")
+        common={"image":page["image"],"format":"RGBA8888","size":{"w":atlas.width,"h":atlas.height},"scale":"1"}
+        expected_clips={key:[r["frameId"] for r in clip["timeline"]] for key,clip in clips.items()
+                        if all(r["frameId"] in expected_keys for r in clip["timeline"])}
+        if engine_data.get("meta")!=common or engine_data.get("animations")!=expected_clips:
+            raise ValueError("engine page metadata or animations mismatch")
         for key,f in data["frames"].items():
             if f["page"]!=index:
                 continue
             seen.add(key)
             src=frames[key]
-            for field in ("sha256","source","sourceSize","spriteSourceSize","pivotPx","anchor","durationMs","master"):
+            for field in ("sha256","source","sourceSize","spriteSourceSize","pivotPx","anchor","durationMs","master","approval","alphaThreshold"):
                 if f[field]!=src[field]:
                     raise ValueError(f"{key}: source metadata mismatch: {field}")
             engine=engine_frames[key]
@@ -353,6 +396,14 @@ def verify(manifest,output):
             allocations.append(allocation)
             if (w,h)!=src["image"].size:
                 raise ValueError(f"{key}: invalid trimmed dimensions")
+            trim,source=f["spriteSourceSize"],f["sourceSize"]
+            if engine["trimmed"] != (trim!=rect(0,0,source["w"],source["h"])):
+                raise ValueError(f"{key}: invalid trim flag")
+            layouts["godot"][key]={"texture":page["image"],"region":f["frame"],
+                "margin":rect(trim["x"],trim["y"],source["w"]-w,source["h"]-h),"pivotPx":f["pivotPx"]}
+            layouts["unity"][key]={"texture":page["image"],"rectBottomLeft":rect(x,atlas.height-y-h,w,h),
+                "trimmedPivotPxTopLeft":[f["pivotPx"][0]-trim["x"],f["pivotPx"][1]-trim["y"]],
+                "sourceSize":source,"sourceTrim":trim}
             expected=Image.new("RGBA",(w+2*margin,h+2*margin))
             paste_extruded(expected,src["image"],margin,margin,data["extrudePx"])
             X,Y,W,H=allocation
@@ -364,11 +415,38 @@ def verify(manifest,output):
     for page,texture in zip(data["pages"],multi):
         if texture["image"]!=page["image"]:
             raise ValueError("Phaser multiatlas image mismatch")
+        if any(texture.get(k)!=v for k,v in {"format":"RGBA8888","size":{"w":page["width"],"h":page["height"]},"scale":"1"}.items()):
+            raise ValueError("Phaser multiatlas texture metadata mismatch")
         engine_frames=json.loads(relative_file(output,page["metadata"]).read_text(encoding="utf-8"))["frames"]
         if texture["frames"]!=[{"filename":key,**entry} for key,entry in sorted(engine_frames.items())]:
             raise ValueError("Phaser multiatlas frame metadata mismatch")
     if seen!=set(frames):
         raise ValueError("some frames refer to missing atlas pages")
+    for key,clip in clips.items():
+        if len({data["frames"][r["frameId"]]["page"] for r in clip["timeline"]})!=1:
+            raise ValueError("animation spans atlas pages")
+        preview=data["animations"][key].get("preview")
+        if preview:
+            path=relative_file(output,preview["file"])
+            if hashlib.sha256(path.read_bytes()).hexdigest()!=preview["sha256"]:
+                raise ValueError("preview checksum mismatch")
+            with tempfile.TemporaryDirectory() as tmp:
+                expected_path=Path(tmp)/path.name
+                expected=animation_preview(expected_path,clip,frames)
+                if any(preview.get(k)!=v for k,v in expected.items()):
+                    raise ValueError("preview metadata mismatch")
+                with Image.open(path) as actual, Image.open(expected_path) as reference:
+                    if actual.n_frames!=reference.n_frames or actual.info.get("loop")!=reference.info.get("loop"):
+                        raise ValueError("preview frame count or loop mismatch")
+                    for i in range(reference.n_frames):
+                        actual.seek(i); reference.seek(i)
+                        if actual.info.get("duration")!=reference.info.get("duration") or actual.convert("RGBA").tobytes()!=reference.convert("RGBA").tobytes():
+                            raise ValueError("preview frame timing or pixel mismatch")
+    if json.loads((output/"animations.json").read_text())!={"schemaVersion":"1.0.0","animations":data["animations"]}:
+        raise ValueError("animation contract mismatch")
+    for engine,records in layouts.items():
+        if json.loads((output/f"{engine}-layout.json").read_text())!={"schemaVersion":"1.0.0","frames":records,"animations":data["animations"]}:
+            raise ValueError(f"{engine} layout mismatch")
     return {"valid":True,"frames":len(frames),"pages":len(data["pages"]),"animations":len(clips)}
 
 
@@ -388,11 +466,13 @@ def main():
     args=parser.parse_args()
     try:
         if args.command=="pack":
-            pack(args.manifest,args.output,args.max_size,args.padding,args.extrude,args.preview)
-        result=verify(args.manifest,args.output)
+            built=pack(args.manifest,args.output,args.max_size,args.padding,args.extrude,args.preview)
+            result={"valid":True,"frames":len(built["frames"]),"pages":len(built["pages"]),"animations":len(built["animations"])}
+        else:
+            result=verify(args.manifest,args.output)
         print(json.dumps(result,indent=2))
         return 0
-    except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
+    except (OSError,ValueError,KeyError,TypeError,IndexError,Image.DecompressionBombError) as exc:
         print(str(exc),file=sys.stderr)
         return 1
 

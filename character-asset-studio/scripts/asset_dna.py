@@ -7,6 +7,7 @@ keywords fail closed. No dependency or remote schema retrieval is required.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -44,7 +45,8 @@ def schema_errors(value, schema, root, path="$"):
     if isinstance(value, str):
         if len(value) < schema.get("minLength", 0):
             errors.append(f"{path}: string is too short")
-        if "pattern" in schema and not re.search(schema["pattern"], value):
+        pattern = schema.get("pattern")
+        if pattern and not (re.fullmatch(pattern, value) if pattern.startswith("^") else re.search(pattern, value)):
             errors.append(f"{path}: invalid format")
     if isinstance(value, dict):
         properties = schema.get("properties", {})
@@ -76,6 +78,16 @@ def schema_errors(value, schema, root, path="$"):
     return errors
 
 
+def approval_digest(data):
+    """Bind final approval to the complete spec, excluding its receipt."""
+    payload = {k: v for k, v in data.items() if k != "approval"}
+    # Archival preserves the historical final receipt; it never reopens production.
+    if payload.get("status")=="archived":
+        payload["status"]="production-approved"
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                                    ensure_ascii=True, allow_nan=False).encode()).hexdigest()
+
+
 def validate(data, ready=False, final=False):
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     errors = schema_errors(data, schema, schema)
@@ -98,6 +110,9 @@ def validate(data, ready=False, final=False):
     if status == "production-approved" or final or approval["productionLock"]:
         if status not in ("production-approved", "archived") or not approval["productionLock"]:
             errors.append("final approval requires production-approved status and productionLock")
+        receipt = approval.get("receipt", {})
+        if receipt.get("sha256") != approval_digest(data):
+            errors.append("production approval receipt missing or does not match spec content")
     if (ready or final) and status == "archived":
         errors.append("archived asset cannot enter production")
     for index, ref in enumerate(data["references"]):
@@ -107,7 +122,7 @@ def validate(data, ready=False, final=False):
 
 
 def compare_variant(master, variant):
-    errors = validate(master, ready=True) + validate(variant)
+    errors = validate(master, ready=True) + validate(variant, ready=True)
     if errors:
         return errors
     for name in ("assetId", "kind", "version"):
@@ -129,9 +144,13 @@ def main():
     parser.add_argument("--ready", action="store_true")
     parser.add_argument("--final", action="store_true")
     parser.add_argument("--master", type=Path, help="compare variant with a locked master")
+    parser.add_argument("--approval-digest", action="store_true", help="print proposed final spec digest; does not approve it")
     args = parser.parse_args()
     try:
         data = json.loads(args.manifest.read_text(encoding="utf-8"))
+        if args.approval_digest:
+            print(json.dumps({"sha256":approval_digest(data)}))
+            return 0
         issues = validate(data, ready=args.ready, final=args.final)
         if args.master:
             issues += compare_variant(json.loads(args.master.read_text(encoding="utf-8")), data)

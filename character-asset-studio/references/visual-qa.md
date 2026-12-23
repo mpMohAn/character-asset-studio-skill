@@ -11,12 +11,14 @@ python3 scripts/asset_qa.py asset.png --expected-width 300 --expected-height 300
 - Transparent: default, requires real alpha, safe padding and no visible edge contact.
 - Opaque: `--background opaque` permits full-bleed environments, scenes and illustrations; requires opaque pixels. It skips transparent-edge and checker heuristics.
 - Either: `--background either` for mixed files; fully opaque assets are accepted by design.
-- Intentional translucent VFX: `--skip-matte` only when documented in the asset spec; still check padding, alpha and visible edges. This is not a waiver for clipping.
+- Intentional translucent VFX: use `--allow-translucent` to waive opaque-core and haze warnings only when documented in the asset spec; use `--skip-matte` for intentional fringe. Neither waives clipping.
 - `--preview` creates an independent four-background PNG for one file (light, dark, saturated and checker). Preview is size-limited; inspect full-resolution edges separately.
 
 ## Matte and checkerboard review
 
-The matte check flags clusters of suspicious near-neutral bright or dark semi-transparent pixels touching both opaque interior and clear background. It intentionally misses some colored, broad or opaque contamination. Valid outlines can look similar. The checkerboard check recognizes exact, recurring neutral square cells at image corners; compressed or occluded checker patterns can remain undetected. Inspect the preview and original at 100% before deciding.
+The matte check flags contrasting white, black and colored semi-transparent fringes within four pixels of opaque interior and clear background. Wider or opaque contamination may still be missed; valid outlines can look similar. Distant faint alpha and absence of fully opaque pixels also trigger review. The checkerboard heuristic tests exact and two-tone quantized neutral square cells at corners; irregular or occluded patterns can remain undetected. Inspect the preview and original at 100% before deciding.
+
+For a declared sprite sheet, run `--grid 4x3 --alpha-threshold 128` to inspect uneven cells, missing silhouettes and strong content touching/crossing boundaries; optionally set `--max-baseline-jitter 3` for comparable grounded poses only. The threshold is diagnostic and does not erase pixels. A grid check cannot identify poses or prove a complete animation.
 
 After confirming a neutral fringe (not intentional art), explicitly create a separate conservative repair:
 
@@ -33,7 +35,7 @@ Repair copies nearby foreground color only for suspicious pixels, preserves alph
 python3 scripts/asset_qa.py asset.png --palette-reference approved-palette.json --delta-e 12 --palette-outside-share 0.10
 ```
 
-The reference accepts the palette extraction JSON, DNA/legacy palette JSON (hex swatches), a plain list of hex-swatch objects, or a reference image. Remove unwanted background colors from approved swatches first. The implementation samples opaque pixels, quantizes candidate swatches (up to 16), converts sRGB to CIELAB, and computes nearest-reference CIEDE2000 distance. Reports coverage outside tolerance; default flags more than 10% estimated coverage outside ΔE00 12. Tune thresholds with representative approved and rejected assets; these defaults are provisional, not a universal standard. Low-alpha effects cannot be scored reliably with this metric. Lighting, grading, occlusion, texture, quantization and sampling change scores. The method does not detect a locked accent missing entirely, a relocated motif, or a swapped color role; review those individually.
+The reference accepts palette extraction JSON, DNA/legacy palette JSON (hex swatches), a list of hex-swatch objects, or a reference image. Remove unwanted background colors first. Candidate swatches (up to 16) are sampled from opaque foreground and compared in both directions using CIEDE2000. Reports coverage outside tolerance and missing reference swatches; either can trigger review. Use a pose-appropriate reference palette: an accent may legitimately be occluded. Thresholds are provisional and low-alpha effects cannot be scored reliably. The metric does not detect a relocated motif or swapped color role.
 
 ## Matched reference difference
 

@@ -4,11 +4,11 @@ from __future__ import annotations
 import math
 from statistics import median
 
-from PIL import Image, ImageChops, ImageDraw, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageStat, ImageFilter
 
 
 def matte_candidates(image):
-    """Find likely neutral light/dark fringe pixels next to opaque foreground.
+    """Find contrasting fringe pixels within four pixels of foreground and clear background.
 
     A legitimate outline can match this heuristic; never treat it as proof or
     automatically rewrite the source. Return coordinates and local foreground RGB.
@@ -22,32 +22,29 @@ def matte_candidates(image):
     width, height = image.size
     suspects = []
     tested = 0
+    opaque_near = alpha.point(lambda a: 255 if a >= 250 else 0).filter(ImageFilter.MaxFilter(9))
+    clear_near = alpha.point(lambda a: 255 if a <= 8 else 0).filter(ImageFilter.MaxFilter(9))
+    op, cl = opaque_near.load(), clear_near.load()
     for y in range(box[1], box[3]):
         for x in range(box[0], box[2]):
             r, g, b, a = pixels[x, y]
             if not 24 <= a <= 231:
                 continue
-            if max(r, g, b) - min(r, g, b) > 24:
-                continue
             light = min(r, g, b) >= 225
             dark = max(r, g, b) <= 30
-            if not (light or dark):
+            if not (op[x,y] and cl[x,y]):
                 continue
             # Require nearby transparency and an opaque interior, not merely
             # a dark or light semi-transparent patch in the middle of an asset.
             neighbors = []
-            transparent = False
-            for dy in (-1, 0, 1):
-                for dx in (-1, 0, 1):
-                    nx, ny = x + dx, y + dy
-                    if not (0 <= nx < width and 0 <= ny < height):
-                        continue
-                    p = pixels[nx, ny]
-                    if p[3] <= 8:
-                        transparent = True
-                    elif p[3] >= 250:
-                        neighbors.append(p[:3])
-            if not neighbors or not transparent:
+            for radius in range(1,5):
+                for ny in range(max(0,y-radius),min(height,y+radius+1)):
+                    for nx in range(max(0,x-radius),min(width,x+radius+1)):
+                        if max(abs(nx-x),abs(ny-y)) == radius and pixels[nx,ny][3] >= 250:
+                            neighbors.append(pixels[nx,ny][:3])
+                if neighbors:
+                    break
+            if not neighbors:
                 continue
             tested += 1
             rgb = tuple(round(median(p[c] for p in neighbors)) for c in range(3))
@@ -59,14 +56,17 @@ def matte_candidates(image):
                 suspects.append((x, y, rgb, "light"))
             elif dark and sum(rgb) / 3 - sum((r, g, b)) / 3 >= 55:
                 suspects.append((x, y, rgb, "dark"))
+            elif max(abs(v-w) for v,w in zip((r,g,b),rgb)) >= 55:
+                suspects.append((x, y, rgb, "colored"))
     return suspects, tested
 
 
 def matte_report(image):
     suspects, tested = matte_candidates(image)
-    return {"method": "neutral-fringe-near-opaque-and-clear", "candidatePixels": tested,
+    return {"method": "contrasting-fringe-radius-4", "candidatePixels": tested,
             "lightPixels": sum(p[3] == "light" for p in suspects),
             "darkPixels": sum(p[3] == "dark" for p in suspects),
+            "coloredPixels": sum(p[3] == "colored" for p in suspects),
             "review": len(suspects) >= 4}
 
 
@@ -74,10 +74,12 @@ def repair_matte(image):
     """Explicit, conservative correction; preserve alpha and all other pixels."""
     output = image.convert("RGBA")
     suspects, _ = matte_candidates(output)
-    for x, y, rgb, _ in suspects:
+    for x, y, rgb, kind in suspects:
+        if kind == "colored":  # Intentional colored lighting is ambiguous.
+            continue
         a = output.getpixel((x, y))[3]
         output.putpixel((x, y), (*rgb, a))
-    return output, len(suspects)
+    return output, sum(p[3] != "colored" for p in suspects)
 
 
 def _checker_cell(patch):
@@ -121,7 +123,7 @@ def _checker_cell(patch):
 def checkerboard_report(image):
     """Conservative detection of a regular opaque neutral checker at a corner.
 
-    Exact regular grids only; compressed/noisy or hidden grids may be missed.
+    Also test a two-tone quantization of near-neutral opaque corners.
     """
     image = image.convert("RGBA")
     w,h = image.size
@@ -132,7 +134,16 @@ def checkerboard_report(image):
             if size < 8:
                 continue
             x,y = w-size if right else 0,h-size if bottom else 0
-            cell = _checker_cell(image.crop((x,y,x+size,y+size)))
+            patch=image.crop((x,y,x+size,y+size))
+            cell = _checker_cell(patch)
+            if cell is None and patch.getchannel("A").getextrema()==(255,255):
+                rgb=patch.convert("RGB")
+                if max(max(p)-min(p) for p in rgb.getdata())<=24:
+                    gray=rgb.convert("L")
+                    lo,hi=gray.getextrema()
+                    if hi-lo>=24:
+                        binary=gray.point(lambda v:255 if v>(lo+hi)/2 else 0).convert("RGBA")
+                        cell=_checker_cell(binary)
             if cell is not None:
                 matches.append({"corner":name,"cellPx":cell,"samplePx":size})
                 break
@@ -220,9 +231,13 @@ def palette_report(image, reference, tolerance=12.0, allowed_share=.10):
         distance = min(delta_e00(lab, ref) for ref in labs)
         results.append({**item,"deltaE00":round(distance,4),"outsideTolerance":distance > tolerance})
     share = sum(item["coverage"] for item in results if item["outsideTolerance"])
-    return {"method":"nearest-reference-swatch-CIEDE2000", "tolerance":tolerance,
+    candidate_labs = [rgb_to_lab(item["rgb"]) for item in candidate]
+    missing = [rgb for rgb, lab in zip(reference, labs)
+               if min(delta_e00(lab, c) for c in candidate_labs) > tolerance]
+    return {"method":"bidirectional-swatch-CIEDE2000", "tolerance":tolerance,
             "allowedOutsideShare":allowed_share, "outsideShare":round(share,6),
-            "candidateSwatches":results,"review":share > allowed_share}
+            "candidateSwatches":results,"missingReferenceSwatches":missing,
+            "review":share > allowed_share or bool(missing)}
 
 
 def matched_report(image, reference, min_iou=.90, max_mae=.10):

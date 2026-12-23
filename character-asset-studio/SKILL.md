@@ -66,7 +66,7 @@ Before delivery, report:
 - automated QA findings and any human-review items;
 - manifest/package location when multiple files are delivered.
 
-Run `scripts/asset_dna.py --ready path/to/dna.json` for DNA 2.0; use `--master path/to/master.json` when validating a variant. These validate the manifest, not pixels. For existing detailed workflows, also run `scripts/validate_asset_locks.py` on character and equipment specs and the fusion manifest before production. The validator checks the referenced exact IDs and versions, required locks, and an interaction for each retained tool. Do not mark a draft approved to bypass missing details.
+Run `scripts/asset_dna.py --ready path/to/dna.json` for DNA 2.0; use `--master path/to/master.json` when validating a variant. These validate the manifest, not pixels. Final approval requires a content-bound receipt; compute it only after explicit approval. Legacy detailed workflows use `scripts/validate_asset_locks.py` for their own domain contracts; do not require a second legacy spec for new non-legacy DNA projects. Do not mark a draft approved to bypass missing details.
 
 Run `scripts/asset_qa.py` on PNG/WebP exports when local files are available. Use its background contract, matte/checkerboard, optional palette and matched-reference checks; follow [visual-qa.md](references/visual-qa.md). A machine pass is not visual approval. A fusion draft needs every source-fidelity review field passed before it is called an approved master.
 

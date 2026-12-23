@@ -15,9 +15,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from PIL import Image
 
 PERMISSIVE = {"MIT","Apache-2.0","BSD-2-Clause","BSD-3-Clause","ISC","CC0-1.0"}
 ADAPTERS = ("mflux-schnell","birefnet-onnx","openclip")
+# Only independently reviewed exact artifacts may enter this catalogue.
+# Empty deliberately: no upstream weight artifact was acquired and verified yet.
+TRUSTED_MODELS = ()
 
 
 def installed(name):
@@ -39,7 +43,8 @@ def doctor():
                 "birefnet-onnx":{"runtimeDetected":installed("onnxruntime") and installed("numpy") and installed("PIL")},
                 "openclip":{"runtimeDetected":all(installed(n) for n in ("open_clip","torch","safetensors","PIL"))},
                 "pymatting":{"runtimeDetected":all(installed(n) for n in ("pymatting","numpy","PIL"))}},
-            "note":"Runtime detection is not model availability, compatibility or measured performance. No installs or downloads attempted."}
+            "trustedModelCount":len(TRUSTED_MODELS),
+            "note":"Experimental adapters; runtime detection is not model availability, compatibility or measured performance. No installs or downloads attempted."}
 
 
 def file_hash(path):
@@ -52,7 +57,7 @@ def file_hash(path):
 
 def fingerprint(path):
     """Hash a local file, or a directory's sorted path/content digests."""
-    if path.is_symlink():
+    if any(p.is_symlink() for p in (path.absolute(), *path.absolute().parents)):
         raise ValueError("model path must not be a symlink")
     if path.is_file():
         return file_hash(path)
@@ -89,6 +94,10 @@ def receipt(path,adapter):
     sha=data.get("sha256")
     if not isinstance(sha,str) or not re.fullmatch("[a-f0-9]{64}",sha):
         raise ValueError("model receipt needs SHA-256 fingerprint")
+    fields = ("adapter","modelId","revision","license","licenseUrl","sourceUrl","sha256",
+              "architecture","quantizationBits","selfContained")
+    if not any(all(data.get(k)==entry.get(k) for k in fields) for entry in TRUSTED_MODELS):
+        raise ValueError("unverified model artifact: not in CAS trusted catalogue")
     model=Path(data["path"]).expanduser()
     if not model.is_absolute():
         model=path.parent/model
@@ -107,7 +116,9 @@ def receipt(path,adapter):
 
 
 def offline_env():
-    env=os.environ.copy()
+    allowed = ("PATH","HOME","USERPROFILE","TMPDIR","TMP","TEMP","SYSTEMROOT",
+               "LANG","LC_ALL","LC_CTYPE")
+    env={name:os.environ[name] for name in allowed if name in os.environ}
     env.update(HF_HUB_OFFLINE="1",TRANSFORMERS_OFFLINE="1",HF_DATASETS_OFFLINE="1",
                HF_HUB_DISABLE_TELEMETRY="1",DO_NOT_TRACK="1")
     # Avoid passing common cloud credentials to the explicitly local subprocess.
@@ -129,7 +140,7 @@ def generation_command(executable,help_text,model,prompt,width,height,seed,steps
     flags=("--model","--base-model","--prompt","--width","--height","--seed","--steps","--output","--low-ram")
     if not all(re.search(r"(?<![\w-])"+re.escape(flag)+r"(?![\w-])",help_text) for flag in flags):
         raise ValueError("unsupported MFlux CLI; required local-path / low-RAM flags not found")
-    return [executable,"--model",str(model),"--base-model","schnell","--prompt",prompt,
+    return [executable,"--model",str(model),"--base-model","schnell",f"--prompt={prompt}",
             "--width",str(width),"--height",str(height),"--seed",str(seed),
             "--steps",str(steps),"--output",str(target),"--low-ram"]
 
@@ -181,7 +192,7 @@ def generate(args):
             if p!=target:
                 if p.is_dir() and not p.is_symlink(): shutil.rmtree(p)
                 else: p.unlink()
-        return {"adapter":"mflux-schnell","model":data,"seed":args.seed,"steps":args.steps,
+        return {"adapter":"mflux-schnell","model":{k:v for k,v in data.items() if k!="path"},"seed":args.seed,"steps":args.steps,
                 "prompt":args.prompt,"width":args.width,"height":args.height,
                 "file":target.name,"sha256":file_hash(target),"status":"review"}
     return publish(args.output,operation)
@@ -207,11 +218,17 @@ def infer_birefnet(image,model):
     options.inter_op_num_threads=1
     session=ort.InferenceSession(str(model),sess_options=options,providers=["CPUExecutionProvider"])
     inputs=session.get_inputs()
-    if len(inputs)!=1 or list(inputs[0].shape)!=[1,3,1024,1024] or inputs[0].type!="tensor(float)":
+    def compatible(actual, expected):
+        return actual is None or isinstance(actual,str) or actual==expected
+    if len(inputs)!=1 or len(inputs[0].shape)!=4 or not all(
+            compatible(a,b) for a,b in zip(inputs[0].shape,[1,3,1024,1024])) or inputs[0].type!="tensor(float)":
         raise ValueError("unsupported BiRefNet input signature; expected float32 1x3x1024x1024")
     sample=np.asarray(image.convert("RGB").resize((1024,1024),Image.Resampling.BILINEAR),dtype=np.float32)/255
     sample=(sample-np.array([.485,.456,.406],np.float32))/np.array([.229,.224,.225],np.float32)
-    result=session.run(None,{inputs[0].name:sample.transpose(2,0,1)[None,...]})[0]
+    outputs=session.run(None,{inputs[0].name:sample.transpose(2,0,1)[None,...]})
+    if len(outputs)!=1:
+        raise ValueError("ambiguous BiRefNet outputs; a verified single-logits export is required")
+    result=outputs[0]
     if result.ndim!=4 or result.shape[:2]!=(1,1) or not 1<=result.shape[2]<=4096 or not 1<=result.shape[3]<=4096 or not np.isfinite(result).all():
         raise ValueError("unexpected BiRefNet logits output")
     mask=1/(1+np.exp(-np.clip(result[0,0],-40,40)))
@@ -247,6 +264,8 @@ def cutout(args):
     if args.mask:
         mask_path=args.mask
         with Image.open(mask_path) as source:
+            if source.width*source.height>16_777_216:
+                raise ValueError("mask exceeds 16 megapixels")
             # Explicit grayscale mask, no accidental alpha/RGB interpretation.
             if source.mode!="L":
                 raise ValueError("manual mask must be an 8-bit grayscale (L) image")
@@ -272,7 +291,7 @@ def cutout(args):
         target=stage/"cutout.png"
         result.save(target,format="PNG")
         mask.save(stage/"mask.png",format="PNG")
-        return {"adapter":method,"model":model_data,"sourceSha256":file_hash(args.source),
+        return {"adapter":method,"model":({k:v for k,v in model_data.items() if k!="path"} if model_data else None),"sourceSha256":file_hash(args.source),
                 "maskSha256":file_hash(stage/"mask.png"),"inputMaskSha256":file_hash(mask_path) if args.mask else None,
                 "refinedForeground":args.refine_foreground,"file":target.name,
                 "sha256":file_hash(target),"status":"review"}
@@ -296,6 +315,8 @@ def similarity(args):
     images=[]
     for path in (args.reference,args.candidate):
         with Image.open(path) as source:
+            if source.width*source.height>16_777_216:
+                raise ValueError("similarity source exceeds 16 megapixels")
             image=source.convert("RGBA")
         neutral=Image.alpha_composite(Image.new("RGBA",image.size,(128,128,128,255)),image).convert("RGB")
         images.append(preprocess(neutral))
@@ -308,7 +329,7 @@ def similarity(args):
         score=float((features[0]*features[1]).sum().clamp(-1,1).cpu().item())
     if not math.isfinite(score):
         raise ValueError("invalid cosine score")
-    return {"adapter":"openclip","model":data,"device":args.device,"method":"gray-composite-cosine",
+    return {"adapter":"openclip","model":{k:v for k,v in data.items() if k!="path"},"device":args.device,"method":"gray-composite-cosine",
             "referenceSha256":file_hash(args.reference),"candidateSha256":file_hash(args.candidate),
             "cosineSimilarity":score,"threshold":args.threshold,
             "belowThreshold":score<args.threshold if args.threshold is not None else None,
@@ -342,7 +363,7 @@ def main():
             result=similarity(args)
         print(json.dumps(result,indent=2,allow_nan=False))
         return int(result.get("belowThreshold") is True)
-    except (OSError,ValueError,TypeError,KeyError,ImportError,RuntimeError,subprocess.SubprocessError) as exc:
+    except (OSError,ValueError,TypeError,KeyError,ImportError,RuntimeError,subprocess.SubprocessError,Image.DecompressionBombError) as exc:
         print(f"Local adapter unavailable or failed: {exc}",file=sys.stderr)
         return 2
 

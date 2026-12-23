@@ -45,6 +45,31 @@ class VisualQATests(unittest.TestCase):
         self.assertEqual(result["status"],"review")
         self.assertGreater(result["visualChecks"]["matte"]["darkPixels"],0)
 
+    def test_wider_and_colored_halos(self):
+        for rgb in ((255,255,255),(0,255,0),(128,128,128)):
+            image=Image.new("RGBA",(64,64))
+            image.paste((*rgb,128),(9,9,55,55))
+            image.paste((35,60,80,255),(12,12,52,52))
+            self.assertTrue(metrics.matte_report(image)["review"],rgb)
+
+    def test_faint_alpha_subopaque_and_grid(self):
+        image=Image.new("RGBA",(64,64))
+        image.paste((35,60,80,254),(25,5,40,25))
+        image.putpixel((1,1),(35,60,80,5))
+        report=self.inspect(image,grid=(2,2))
+        self.assertEqual(report["visualChecks"]["alpha"]["opaquePixels"],0)
+        self.assertEqual(report["visualChecks"]["alpha"]["distantFaintPixels"],1)
+        self.assertTrue(report["visualChecks"]["grid"]["crossings"])
+        self.assertTrue(any("no fully opaque" in issue for issue in report["issues"]))
+        self.assertTrue(any("haze" in issue for issue in report["issues"]))
+
+    def test_missing_palette_color(self):
+        image=asset((220,30,30,255))
+        report=metrics.palette_report(image,[[220,30,30],[0,40,240]])
+        self.assertEqual(report["outsideShare"],0)
+        self.assertTrue(report["review"])
+        self.assertEqual(report["missingReferenceSwatches"],[[0,40,240]])
+
     def test_clean_antialias_and_true_white_outline(self):
         for rgb in [(35,60,80),(255,255,255),(0,0,0)]:
             with self.subTest(rgb=rgb):
@@ -68,6 +93,20 @@ class VisualQATests(unittest.TestCase):
         report = self.inspect(checker())
         self.assertTrue(report["visualChecks"]["checkerboard"]["review"])
         self.assertEqual(report["status"],"review")
+
+    def test_lossy_checkerboard(self):
+        import io
+        buffer=io.BytesIO()
+        checker().convert("RGB").save(buffer,format="JPEG",quality=85)
+        buffer.seek(0)
+        with Image.open(buffer) as image:
+            self.assertTrue(metrics.checkerboard_report(image)["review"])
+
+    def test_small_four_pixel_halo_cluster(self):
+        image=asset()
+        for x in range(20,24):
+            image.putpixel((x,11),(255,255,255,128))
+        self.assertTrue(metrics.matte_report(image)["review"])
 
     def test_stripes_and_actual_alpha_not_checkerboard(self):
         image = Image.new("RGBA",(64,64),"white")
