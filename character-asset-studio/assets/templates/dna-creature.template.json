@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "2.0.0",
+  "assetId": "creature.example",
+  "kind": "creature",
+  "version": "1.0.0",
+  "status": "draft",
+  "identity": {
+    "description": "Describe asset",
+    "distinguishingFeatures": [
+      "Describe unique feature"
+    ]
+  },
+  "palette": [
+    {
+      "role": "primary",
+      "hex": "#808080",
+      "tolerance": "Set tolerance",
+      "sourceRef": "brief.md"
+    }
+  ],
+  "style": {
+    "medium": "Specify medium",
+    "edges": "Specify edges",
+    "shading": "Specify shading"
+  },
+  "locks": {
+    "identity": "draft",
+    "palette": "draft",
+    "style": "draft",
+    "domain": "draft"
+  },
+  "references": [
+    {
+      "ref": "brief.md",
+      "role": "design-brief"
+    }
+  ],
+  "approval": {
+    "designLock": false,
+    "productionLock": false
+  },
+  "domain": {
+    "speciesOrForm": "Describe speciesOrForm",
+    "silhouette": "Describe silhouette",
+    "locomotion": "Describe locomotion",
+    "identityMarkers": [
+      "Describe distinguishing mark"
+    ]
+  }
+}

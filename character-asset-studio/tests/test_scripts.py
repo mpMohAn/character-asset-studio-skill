@@ -1,15 +1,20 @@
 from __future__ import annotations
 
 import importlib.util
+import contextlib
+import io
 import json
 import tempfile
+import sys
 import unittest
 import zipfile
+from unittest.mock import patch
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def load_module(name: str, path: Path):
@@ -31,6 +36,26 @@ class ManifestTests(unittest.TestCase):
     def test_template_is_valid(self):
         data = manifest.load_json(ROOT / "assets/templates/project.template.json")
         self.assertEqual(manifest.validate_project(data), [])
+
+    def test_manifest_cli_init_validate_and_bad_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);project=root/"project.json"
+            def run(*args):
+                with patch.object(sys,"argv",["project_manifest.py",*map(str,args)]),contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()):
+                    try:
+                        return manifest.main()
+                    except SystemExit as exc:
+                        return exc.code
+            self.assertEqual(run("init",project,"--project-id","project.test","--name","Test"),0)
+            self.assertTrue((root/"approved").is_dir())
+            self.assertEqual(run("validate",project),0)
+            self.assertEqual(run("init",project,"--project-id","project.test","--name","Test"),1)
+            data=manifest.load_json(project)
+            data["assets"]=[{"assetId":"prop.test","kind":"prop","version":"1.0.0","specRef":"../missing.json"}]
+            project.write_text(json.dumps(data))
+            self.assertEqual(run("validate",project),1)
+            project.write_text("bad JSON")
+            self.assertEqual(run("validate",project),1)
 
     def test_duplicate_variant_is_rejected(self):
         data = manifest.load_json(ROOT / "assets/templates/project.template.json")

@@ -64,13 +64,17 @@ def validate(data, base_dir=None, final=False):
         for name in ("leftHand", "rightHand", "leftHip", "rightHip", "backUpper"):
             if not normalized_point(data.get("anchors", {}).get(name)):
                 issues.append(f"anchors.{name} must be a normalized [x, y] point")
-        if data.get("schemaVersion") in ("1.1", "1.2"):
+        if data.get("schemaVersion") in ("1.1", "1.2", "1.3"):
             body = data.get("identity", {}).get("body", {})
             for name in ("heightToHeadRatio", "shoulderToHipRatio"):
                 if not positive_number(body.get(name)):
                     issues.append(f"identity.body.{name} needs a positive source-derived ratio")
             measurements = body.get("physicalMeasurements", {})
-            for name in ("height", "weight", "chestCircumference", "waistCircumference", "hipCircumference"):
+            measurement_names = ["height", "weight", "chestCircumference", "waistCircumference", "hipCircumference"]
+            if data.get("schemaVersion") == "1.3":
+                measurement_names += ["highChestCircumference", "underChestCircumference",
+                                      "highHipCircumference", "shoulderWidth"]
+            for name in measurement_names:
                 measurement = measurements.get(name, {})
                 status = measurement.get("status")
                 if status not in ("measured", "user-provided", "estimated", "unknown"):
@@ -104,7 +108,7 @@ def validate(data, base_dir=None, final=False):
                     issues.append(f"underlayers[{index}] needs visibility and evidence")
                 elif layer["visibility"] == "visible" and (not layer.get("name") or not layer.get("description")):
                     issues.append(f"underlayers[{index}] needs name and description")
-        if data.get("schemaVersion") == "1.2":
+        if data.get("schemaVersion") in ("1.2", "1.3"):
             clothing = data.get("identity", {}).get("clothing", {})
             innerwear = clothing.get("innerwear", {})
             if innerwear.get("state") not in ("present", "none", "occluded", "unknown") or not innerwear.get("sourceEvidence"):
@@ -143,6 +147,31 @@ def validate(data, base_dir=None, final=False):
             if any(review.get(name) is not True for name in
                    ("innerwearPass", "closurePass", "hemPass", "visibleRegionsPass")):
                 issues.append("clothing.coverageReview needs all four passes before design lock")
+            if data.get("schemaVersion") == "1.3":
+                for index, garment in enumerate(garments):
+                    prefix = f"clothing.garments[{index}]"
+                    for section, fields in {
+                        "neckline": ("shape", "frontDepthLandmark", "backDepthLandmark", "edgePath", "sourceEvidence"),
+                        "chestExposure": ("visibleRegion", "cleavageVisibility", "coverageAtCenterFront", "supportConstruction", "sourceEvidence"),
+                        "backDesign": ("exposure", "openingUpperLandmark", "openingLowerLandmark", "strapAndAttachmentLayout", "sourceEvidence"),
+                        "collar": ("type", "lapelOrNotch", "position", "sourceEvidence"),
+                        "waistAndHip": ("waistbandLandmark", "frontRiseLandmark", "backRiseLandmark", "seatAndHipFit", "sideCoverage", "sourceEvidence"),
+                        "movementCoverage": ("front", "back", "leftSide", "rightSide", "top", "bottom", "raisedArms", "seatedOrCrouched", "sourceEvidence"),
+                    }.items():
+                        for field in fields:
+                            if not garment.get(section, {}).get(field):
+                                issues.append(f"{prefix}.{section}.{field} needs evidence/detail or explicit unknown/not-applicable")
+                    if garment.get("chestExposure", {}).get("cleavageVisibility") not in ("visible", "not-visible", "occluded", "unknown", "not-applicable"):
+                        issues.append(f"{prefix}.chestExposure.cleavageVisibility has invalid state")
+                    for section, fields in {"neckline": ("frontWidthInHeadUnits", "backWidthInHeadUnits"),
+                                            "collar": ("standHeightInHeadUnits", "fallWidthInHeadUnits")}.items():
+                        for field in fields:
+                            value = garment.get(section, {}).get(field)
+                            if value is not None and not positive_number(value):
+                                issues.append(f"{prefix}.{section}.{field} must be positive or null")
+                if any(review.get(name) is not True for name in
+                       ("necklinePass", "chestExposurePass", "backPass", "collarPass", "waistHipPass", "movementPass")):
+                    issues.append("clothing.coverageReview needs all six construction and movement passes before design lock")
     elif kind == "equipment":
         issues += required(data, ["description", "dimensions.masterPx.width",
             "dimensions.masterPx.height", "dimensions.silhouetteBoundsNormalized.width",

@@ -70,3 +70,8 @@ Motion: body leaning forward; shield leads; weapon trails slightly; loose cloth 
 ```
 
 Save this physical model and palette version in the variant/job manifest so retries and resumed jobs use the same conditions.
+
+## Production requirements
+
+- Extract and approve a source-derived palette before generation. Treat palette changes as explicit revisions, not creative freedom.
+- Define only the physical properties that affect the frame: scale, mass distribution, gravity, support, wind or medium, material response, motion phase, and time. Preserve deliberate stylization while keeping cause and effect coherent.

@@ -119,3 +119,10 @@ Repair the smallest defective region first. If contamination spans multiple iden
 ## Output contract
 
 For a single-master montage, deliver the assembled frame plus the per-variant placement record and report it as one character. For cast compositions, deliver the assembled frame plus the completed cast manifest and confirm the unique master count. For fusions, deliver a new master ID/version and the completed provenance manifest. Report any remaining ambiguity requiring human review.
+
+## Production requirements
+
+- Count unique master identities, not rendered instances. Multiple poses or expressions of one master remain one character; a multi-character cast requires at least two different master IDs.
+- Support any practical cast size; two is the minimum, not the maximum. Build montages and casts in staged, resumable passes instead of asking one generation to solve the entire frame at once.
+- Infer character and prop placement from scene composition, role, scale, eye line, contact, and occlusion. Treat placement plans and blocking diagrams as internal production controls; do not ask the user where to place each item unless multiple placements would materially change the requested story and the references do not resolve the choice.
+- Treat every approved fusion as a new master with its own identity, version, palette, and provenance; never overwrite the source masters.

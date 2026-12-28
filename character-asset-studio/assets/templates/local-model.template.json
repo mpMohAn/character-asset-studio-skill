@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "1.0.0",
+  "adapter": "mflux-schnell",
+  "modelId": "black-forest-labs/FLUX.1-schnell",
+  "revision": "replace-with-verified-exact-revision",
+  "path": "replace-with-local-4bit-directory",
+  "sha256": "",
+  "license": "Apache-2.0",
+  "licenseUrl": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+  "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+  "licenseReviewed": false,
+  "quantizationBits": 4
+}

@@ -1,10 +1,32 @@
 # Character Asset Studio
 
-Character Asset Studio is a reusable ChatGPT and Codex skill for producing consistent character assets, pose and expression variants, multi-character scenes, equipment, clothing, vehicles, sprites, and mascots.
+Character Asset Studio is a reusable ChatGPT and Codex skill for producing consistent character assets, pose and expression variants, multi-character scenes, equipment, clothing, creatures, vehicles, props, environments, VFX, sprites, and mascots.
 
 It adds a structured production workflow around image generation: identity and style locks, palette extraction, physical behavior, professional game-art direction, camera planning, equipment choreography, quality checks, and resumable project state.
 
-> **Distribution status:** the skill is complete and usable by developers today. A skills-only ChatGPT plugin is the next packaging step. The plugin will provide the user-friendly installation route while keeping the skill itself unchanged.
+> **Distribution status:** CAS 2.0.0-beta.1 is a developer preview of the 2D-first production workflow. Manual installation is supported; no one-click ChatGPT plugin is published. See the [release notes](RELEASE_NOTES.md) and [MIT license](LICENSE).
+
+## CAS 2.0 beta (Phases 0–5)
+
+This is a developer preview, not a stable release or a published plugin update.
+
+| Capability | Implementation |
+| --- | --- |
+| Universal Asset DNA | Eight domain templates, JSON Schema, lock/variant validation and backward-compatible project index |
+| Visual QA | Alpha/matte/checkerboard heuristics, optional CIEDE2000 palette and matched-view checks, four-background preview, conservative repair |
+| Game exports | Deterministic MaxRects atlas, pivots, frame timing/events, APNG preview, PixiJS/Phaser-oriented JSON and Godot/Unity interchange layouts |
+| Optional local adapters | Experimental MFlux/BiRefNet/OpenCLIP adapters (blocked until exact weight artifacts are independently verified), manual mask cutout, optional PyMatting, read-only GLB inspection |
+
+Core scripts need Python 3.10+ and Pillow (see [requirements.txt](requirements.txt)); model runtimes are optional and installed separately. No models or paid APIs are bundled. The existing detailed character/equipment/fusion contracts remain separate and compatible. 
+
+```bash
+python3 -m unittest discover -s character-asset-studio/tests -v
+python3 character-asset-studio/scripts/local_ai.py doctor
+```
+
+See [Asset DNA](character-asset-studio/references/asset-dna.md), [visual QA](character-asset-studio/references/visual-qa.md), [game export](character-asset-studio/references/game-asset-export.md), and [local integrations](character-asset-studio/references/local-integrations.md).
+
+Phase 5 hardening binds approval receipts to source/spec hashes, validates referenced masters, rejects cross-page clips instead of dropping them, verifies all emitted metadata and previews, and adds broader alpha/edge/palette/grid QA. Run the automated tests, targeted mutation audit (`python character-asset-studio/tests/mutation_audit.py`) and optional Godot gameplay regression (`python character-asset-studio/tests/gameplay_validation.py --fault-audit`, requires Godot 4). CI covers Pillow-only and NumPy environments. The headless Godot regression uses synthetic fixture artwork; production character animation, rendered gameplay, M1 model inference and other engine runtimes remain unverified. Godot/Unity files are interchange layouts, not native importers; no automatic 3D reconstruction or skeletal rigging is claimed.
 
 ## Install in ChatGPT
 
@@ -30,19 +52,31 @@ git clone https://github.com/mpMohAn/character-asset-studio-skill.git
 cd character-asset-studio-skill
 ```
 
-Install the skill for your user:
+Install the core Python dependency in a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Install the skill for your user (refuses an existing destination):
 
 ```bash
 mkdir -p "$HOME/.agents/skills"
-cp -R character-asset-studio "$HOME/.agents/skills/character-asset-studio"
+if [ ! -e "$HOME/.agents/skills/character-asset-studio" ] && [ ! -L "$HOME/.agents/skills/character-asset-studio" ]; then
+  cp -R character-asset-studio "$HOME/.agents/skills/character-asset-studio"
+else
+  echo "Skill already installed; use the update instructions below."
+fi
 ```
 
 Or install it only for one repository:
 
 ```bash
 mkdir -p .agents/skills
-cp -R /path/to/character-asset-studio-skill/character-asset-studio \
-  .agents/skills/character-asset-studio
+test ! -e .agents/skills/character-asset-studio && test ! -L .agents/skills/character-asset-studio && \
+  cp -R /path/to/character-asset-studio-skill/character-asset-studio .agents/skills/character-asset-studio
 ```
 
 Then ask ChatGPT or Codex to use `@character-asset-studio`. In interfaces that use dollar-prefixed skill names, use `$character-asset-studio`.
@@ -219,7 +253,7 @@ Character Asset Studio is not limited to expressions and actions. Choose the mod
 character-asset-studio-skill/
 ├── README.md
 ├── docs/images/                 # Public comparison screenshots
-└── character-asset-studio/      # Installable skill (kept unchanged)
+└── character-asset-studio/      # Installable skill
     ├── SKILL.md
     ├── agents/openai.yaml
     ├── assets/
@@ -232,12 +266,13 @@ The planned plugin will wrap the `character-asset-studio/` folder as its skills-
 
 ## Version and updates
 
-**Current documentation version:** `0.2.1-pre`
+**Current version:** `2.0.0-beta.1`
 
-**Status:** pre-release skill; plugin packaging pending
+**Status:** developer preview; plugin packaging pending
 
 | Version | Update |
 |---|---|
+| `2.0.0-beta.1` | Modular Asset DNA, deterministic QA and atlas packaging, gated optional integrations, and gameplay regression with synthetic fixtures |
 | `0.2.1-pre` | Added the dwarf reference showcase, transparent multi-angle asset-system comparison, camera/lens/equipment comparison, and the complete production-mode catalog |
 | `0.2.0-pre` | Added professional game-art direction, camera and lens planning, equipment choreography, multi-character scenes, montage and fusion modes, palette/physics controls, and resumable workflows |
 | `0.1.0` | Initial consistent character-asset workflow, reference intake, asset specification, generation, and quality checks |
@@ -246,7 +281,14 @@ Developers can update a cloned copy with:
 
 ```bash
 git pull origin main
-cp -R character-asset-studio "$HOME/.agents/skills/character-asset-studio"
+# Keep the previous installation as a backup outside the skills directory.
+backup="$HOME/.agents/character-asset-studio-backup-$(date +%Y%m%d-%H%M%S)"
+if [ -d "$HOME/.agents/skills/character-asset-studio" ] && [ ! -L "$HOME/.agents/skills/character-asset-studio" ] && [ ! -e "$backup" ] && [ ! -L "$backup" ]; then
+  mv "$HOME/.agents/skills/character-asset-studio" "$backup" && \
+    cp -R character-asset-studio "$HOME/.agents/skills/character-asset-studio"
+else
+  echo "No ordinary existing skill directory or backup path unavailable; check before updating."
+fi
 ```
 
 After the ChatGPT plugin is published, plugin users will receive the skill through that installation package instead of copying the folder manually. Release notes and the current installation route will remain in this README.

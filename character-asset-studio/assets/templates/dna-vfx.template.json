@@ -1,0 +1,48 @@
+{
+  "schemaVersion": "2.0.0",
+  "assetId": "vfx.example",
+  "kind": "vfx",
+  "version": "1.0.0",
+  "status": "draft",
+  "identity": {
+    "description": "Describe asset",
+    "distinguishingFeatures": [
+      "Describe unique feature"
+    ]
+  },
+  "palette": [
+    {
+      "role": "primary",
+      "hex": "#808080",
+      "tolerance": "Set tolerance",
+      "sourceRef": "brief.md"
+    }
+  ],
+  "style": {
+    "medium": "Specify medium",
+    "edges": "Specify edges",
+    "shading": "Specify shading"
+  },
+  "locks": {
+    "identity": "draft",
+    "palette": "draft",
+    "style": "draft",
+    "domain": "draft"
+  },
+  "references": [
+    {
+      "ref": "brief.md",
+      "role": "design-brief"
+    }
+  ],
+  "approval": {
+    "designLock": false,
+    "productionLock": false
+  },
+  "domain": {
+    "effectClass": "Describe effectClass",
+    "shapeLanguage": "Describe shapeLanguage",
+    "motion": "Describe motion",
+    "blendMode": "alpha"
+  }
+}
