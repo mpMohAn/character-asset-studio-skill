@@ -29,7 +29,7 @@ jobs:
           EXPECT_NUMPY: ${{ matrix.numpy }}
         run: |
           python -m coverage run --branch --source=character-asset-studio/scripts character-asset-studio/tests/run_ci.py
-          python -m coverage report --show-missing --fail-under=65
+          python -m coverage report --show-missing --fail-under=74
       - if: matrix.python == '3.12' && matrix.numpy == 'with'
         name: Targeted mutation audit
         run: python character-asset-studio/tests/mutation_audit.py
