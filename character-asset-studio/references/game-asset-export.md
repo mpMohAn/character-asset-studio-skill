@@ -45,3 +45,13 @@ Preview preserves intentional movement relative to the pivot; it does not correc
 - Unity: use the bottom-left rect and explicitly top-left trimmed pivot pixels to convert into the chosen Sprite import API's pivot convention. Preserve source trim and timing separately. The layout JSON is not native Unity importer metadata.
 
 PixiJS and Phaser layouts are formatted against published schemas/examples. Godot/Unity remain neutral interchange mappings, not native automatic importers. Run `python tests/engine_smoke.py` from the skill directory with a local Godot 4 executable to test loading an atlas, logical sizes, source pivots and animation timing/loop in the real engine. It is a synthetic, headless smoke test, not rendered gameplay or a Unity/PixiJS/Phaser acceptance test. CAS pack/verify do not require an engine.
+
+For a deeper Godot gameplay regression, run `python tests/gameplay_validation.py --fault-audit`.
+The optional `--output /path/to/new-arena` retains a playable test project,
+packed fixture atlas, and JSON report. Tests exercise native SpriteFrames and
+AnimatedSprite2D, byte-exact decoded page regions, variable-canvas anchors,
+left/right movement, jumping, floor/wall contacts, attack timing and directional
+overlap, damage, defeat, and reset at three fixed process rates. The fixture
+artwork is synthetic; passing does not certify production art or actual GPU
+rasterization/performance. Exact license and platform requirements of the
+external engine remain separate from CAS.

@@ -1,0 +1,16 @@
+config_version=5
+
+[application]
+config/name="CAS Gameplay Validation"
+run/main_scene="res://arena.tscn"
+
+[display]
+window/size/viewport_width=640
+window/size/viewport_height=360
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+
+[physics]
+common/physics_ticks_per_second=60
