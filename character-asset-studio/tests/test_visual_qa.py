@@ -1,11 +1,14 @@
 """Synthetic discriminating fixtures for the deterministic QA signals."""
 import argparse
+import contextlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 from test_scripts import ROOT, qa
@@ -185,3 +188,51 @@ class VisualQATests(unittest.TestCase):
             process = subprocess.run([sys.executable,str(ROOT/"scripts/asset_qa.py"),str(path)],capture_output=True,text=True)
             self.assertEqual(process.returncode,1)
             self.assertEqual(json.loads(process.stdout)["results"][0]["status"],"review")
+
+    def invoke_main(self,*argv):
+        out,err=io.StringIO(),io.StringIO()
+        with patch.object(sys,"argv",["asset_qa.py",*map(str,argv)]),contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
+            try:
+                code=qa.main()
+            except SystemExit as exc:
+                code=exc.code
+        return code,out.getvalue(),err.getvalue()
+
+    def test_qa_cli_direct_batch_and_error_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/"source.png"
+            asset().save(source)
+            (root/"broken.webp").write_bytes(b"bad")
+            code,output,_=self.invoke_main(root,"--report",root/"qa.json")
+            self.assertEqual(code,1)
+            self.assertEqual(json.loads(output)["summary"],{"files":2,"passed":1,"review":1})
+            self.assertEqual(self.invoke_main(source,"--report",source)[0],2)
+            self.assertEqual(self.invoke_main(source,"--grid","0x3")[0],2)
+            self.assertEqual(self.invoke_main(source,"--alpha-threshold",0)[0],2)
+            self.assertEqual(self.invoke_main(source,"--max-baseline-jitter",3)[0],2)
+            self.assertEqual(self.invoke_main(source,"--delta-e","nan")[0],2)
+            self.assertEqual(self.invoke_main(source,"--min-padding",-1)[0],2)
+            self.assertEqual(self.invoke_main(root,"--preview",root/"preview.png")[0],2)
+            self.assertEqual(self.invoke_main(source,"--repair-matte",root/"fixed.png","--skip-matte")[0],2)
+            self.assertEqual(self.invoke_main(source,"--palette-reference",root/"missing.json")[0],2)
+            empty=root/"empty";empty.mkdir()
+            self.assertEqual(self.invoke_main(empty)[0],2)
+            with patch.object(qa,"inspect",side_effect=Image.DecompressionBombError("oversized")):
+                code,output,_=self.invoke_main(source)
+                self.assertEqual(code,1)
+                self.assertIn("oversized",json.loads(output)["results"][0]["issues"][0])
+
+    def test_qa_cli_direct_correction_and_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/"source.png";reference=root/"reference.png"
+            asset(border=(255,255,255,128)).save(source)
+            asset().save(reference)
+            code,output,_=self.invoke_main(source,"--palette-reference",reference,
+                "--matched-reference",reference,"--preview",root/"preview.png",
+                "--repair-matte",root/"fixed.png")
+            self.assertEqual(code,1)
+            report=json.loads(output)["results"][0]
+            self.assertTrue(report["matteRepair"]["requiresReview"])
+            self.assertGreater(report["matteRepair"]["changedPixels"],0)
+            self.assertTrue((root/"preview.png").is_file())
+            self.assertTrue((root/"fixed.png").is_file())
