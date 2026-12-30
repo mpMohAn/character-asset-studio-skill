@@ -4,7 +4,7 @@ Character Asset Studio is a reusable ChatGPT and Codex skill for producing consi
 
 It adds a structured production workflow around image generation: identity and style locks, palette extraction, physical behavior, professional game-art direction, camera planning, equipment choreography, quality checks, and resumable project state.
 
-> **Distribution status:** CAS 2.0.0-beta.1 is a developer preview of the 2D-first production workflow. Manual installation is supported; no one-click ChatGPT plugin is published. See the [release notes](RELEASE_NOTES.md) and [MIT license](LICENSE).
+> **Distribution status:** CAS 2.0.0-beta.2 is a developer preview of the 2D-first production workflow. Manual installation is supported; no one-click ChatGPT plugin is published. See the [release notes](RELEASE_NOTES.md) and [MIT license](LICENSE).
 
 ## CAS 2.0 beta (Phases 0–5)
 
@@ -15,18 +15,25 @@ This is a developer preview, not a stable release or a published plugin update.
 | Universal Asset DNA | Eight domain templates, JSON Schema, lock/variant validation and backward-compatible project index |
 | Visual QA | Alpha/matte/checkerboard heuristics, optional CIEDE2000 palette and matched-view checks, four-background preview, conservative repair |
 | Game exports | Deterministic MaxRects atlas, pivots, frame timing/events, APNG preview, PixiJS/Phaser-oriented JSON and Godot/Unity interchange layouts |
-| Optional local adapters | Experimental MFlux/BiRefNet/OpenCLIP adapters (blocked until exact weight artifacts are independently verified), manual mask cutout, optional PyMatting, read-only GLB inspection |
+| Deterministic tools | Pillow-only manual mask cutout, read-only GLB inspection |
+| Optional local AI extension | Separate repository folder; experimental MFlux, BiRefNet, OpenCLIP and PyMatting; not part of the installed skill |
 
-Core scripts need Python 3.10+ and Pillow (see [requirements.txt](requirements.txt)); model runtimes are optional and installed separately. No models or paid APIs are bundled. The existing detailed character/equipment/fusion contracts remain separate and compatible. 
+Core scripts need Python 3.10+ and Pillow (see [requirements.txt](requirements.txt)); the installed skill has no local model runtimes or NumPy requirement. No models or paid APIs are bundled. The existing detailed character/equipment/fusion contracts remain separate and compatible.
 
 ```bash
 python3 -m unittest discover -s character-asset-studio/tests -v
-python3 character-asset-studio/scripts/local_ai.py doctor
+python3 character-asset-studio/scripts/mask_cutout.py --help
 ```
 
-See [Asset DNA](character-asset-studio/references/asset-dna.md), [visual QA](character-asset-studio/references/visual-qa.md), [game export](character-asset-studio/references/game-asset-export.md), and [local integrations](character-asset-studio/references/local-integrations.md).
+See [Asset DNA](character-asset-studio/references/asset-dna.md), [visual QA](character-asset-studio/references/visual-qa.md), [game export](character-asset-studio/references/game-asset-export.md), and [GLB inspection](character-asset-studio/references/glb-inspection.md).
 
-Phase 5 hardening binds approval receipts to source/spec hashes, validates referenced masters, rejects cross-page clips instead of dropping them, verifies all emitted metadata and previews, and adds broader alpha/edge/palette/grid QA. Run the automated tests, targeted mutation audit (`python character-asset-studio/tests/mutation_audit.py`) and optional Godot gameplay regression (`python character-asset-studio/tests/gameplay_validation.py --fault-audit`, requires Godot 4). CI covers Pillow-only and NumPy environments. The headless Godot regression uses synthetic fixture artwork; production character animation, rendered gameplay, M1 model inference and other engine runtimes remain unverified. Godot/Unity files are interchange layouts, not native importers; no automatic 3D reconstruction or skeletal rigging is claimed.
+Phase 5 hardening binds approval receipts to source/spec hashes, validates referenced masters, rejects cross-page clips instead of dropping them, verifies all emitted metadata and previews, and adds broader alpha/edge/palette/grid QA. Run the automated tests, targeted mutation audit (`python character-asset-studio/tests/mutation_audit.py`) and optional Godot gameplay regression (`python character-asset-studio/tests/gameplay_validation.py --fault-audit`, requires Godot 4). Core CI validates the copied skill with Pillow only on two Python versions; optional extension contract tests run separately with and without NumPy. The headless Godot regression uses synthetic fixture artwork; production character animation, rendered gameplay and other engine runtimes remain unverified. Godot/Unity files are interchange layouts, not native importers; no automatic 3D reconstruction or skeletal rigging is claimed.
+
+## Optional CAS Local AI extension
+
+The installed skill is host-first. [CAS Local AI](extensions/cas-local-ai/README.md) lives outside it and is never copied or installed by the core installer. Use a separate environment and only opt in to the runtime you need. The experimental model adapters remain fail-closed (empty trusted artifact catalogue); actual model inference and hardware performance are not certified and are not core release criteria. Manual masks and GLB inspection remain core features.
+
+Legacy manual-mask commands still work; for new work use `scripts/mask_cutout.py`. Other former `scripts/local_ai.py` commands now direct users to the extension.
 
 ## Install in ChatGPT
 
@@ -253,25 +260,27 @@ Character Asset Studio is not limited to expressions and actions. Choose the mod
 character-asset-studio-skill/
 ├── README.md
 ├── docs/images/                 # Public comparison screenshots
-└── character-asset-studio/      # Installable skill
-    ├── SKILL.md
-    ├── agents/openai.yaml
-    ├── assets/
-    ├── references/
-    ├── scripts/
-    └── tests/
+├── character-asset-studio/      # Installable core skill
+│   ├── SKILL.md
+│   ├── agents/openai.yaml
+│   ├── assets/
+│   ├── references/
+│   ├── scripts/
+│   └── tests/
+└── extensions/cas-local-ai/     # Optional local runtimes (not installed with core)
 ```
 
 The planned plugin will wrap the `character-asset-studio/` folder as its skills-only installation payload. User documentation and screenshots stay at the repository root so they do not add unnecessary context to the skill itself.
 
 ## Version and updates
 
-**Current version:** `2.0.0-beta.1`
+**Current version:** `2.0.0-beta.2`
 
 **Status:** developer preview; plugin packaging pending
 
 | Version | Update |
 |---|---|
+| `2.0.0-beta.2` | Host-first lightweight core, separate optional local AI extension, isolated test suites |
 | `2.0.0-beta.1` | Modular Asset DNA, deterministic QA and atlas packaging, gated optional integrations, and gameplay regression with synthetic fixtures |
 | `0.2.1-pre` | Added the dwarf reference showcase, transparent multi-angle asset-system comparison, camera/lens/equipment comparison, and the complete production-mode catalog |
 | `0.2.0-pre` | Added professional game-art direction, camera and lens planning, equipment choreography, multi-character scenes, montage and fusion modes, palette/physics controls, and resumable workflows |

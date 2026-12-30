@@ -47,10 +47,10 @@ For a single correction, keep the gate proportional: show the corrected asset an
 
 ## Tool selection
 
-Use [local-integrations.md](references/local-integrations.md) only when the user requests optional local inference or GLB inspection; default to host tools and do not install or download anything automatically.
+Default to host image tools. Core does not require local inference, model downloads, GPU hardware or model runtimes. For existing GLB files, read [glb-inspection.md](references/glb-inspection.md) only if requested.
 
 - Use image generation/editing for raster illustration, pose changes, localized correction, or transparent cutouts.
-- Use masks or localized editing when only one region is defective; preserve approved regions unchanged.
+- Use masks or localized editing when only one region is defective; preserve approved regions unchanged. Apply supplied grayscale masks with `scripts/mask_cutout.py`.
 - Use deterministic image tools for resizing, compositing, padding, alpha cleanup, sheet assembly, and format conversion.
 
 Do not claim pixel-identical consistency from a generative model. Explain when an output is reference-conditioned versus assembled from locked source assets.

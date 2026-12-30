@@ -7,29 +7,55 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  core:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python: ['3.10', '3.12']
-        numpy: ['without', 'with']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements.txt 'coverage>=7,<8'
+      - run: python -m pip check
+      - name: Validate installed core in isolation
+        run: |
+          install_dir="$(mktemp -d)/character-asset-studio"
+          cp -R character-asset-studio "$install_dir"
+          cd "$install_dir"
+          python -m compileall -q .
+          python -m coverage run --branch --source=scripts tests/run_ci.py
+          python -m coverage report --show-missing --fail-under=74
+      - if: matrix.python == '3.12'
+        name: Core mutation audit
+        run: python character-asset-studio/tests/mutation_audit.py
+  local-extension:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        numpy: ['without', 'with']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt 'coverage>=7,<8'
       - if: matrix.numpy == 'with'
         run: python -m pip install 'numpy>=1.24,<3'
-      - run: python -m compileall -q character-asset-studio
       - run: python -m pip check
-      - name: Run tests and check skips
+      - run: python -m compileall -q extensions/cas-local-ai
+      - name: Extension contract tests (no real model runtimes)
         env:
           EXPECT_NUMPY: ${{ matrix.numpy }}
         run: |
-          python -m coverage run --branch --source=character-asset-studio/scripts character-asset-studio/tests/run_ci.py
+          python -m coverage run --branch --source=character-asset-studio/scripts,extensions/cas-local-ai/scripts extensions/cas-local-ai/tests/run_ci.py
+          python -m coverage report --include='*/extensions/cas-local-ai/scripts/*' --show-missing
+          # Preserve the previous repository-wide coverage floor in addition to the isolated core floor.
+          python -m coverage run --append --branch --source=character-asset-studio/scripts,extensions/cas-local-ai/scripts character-asset-studio/tests/run_ci.py
           python -m coverage report --show-missing --fail-under=74
-      - if: matrix.python == '3.12' && matrix.numpy == 'with'
-        name: Targeted mutation audit
-        run: python character-asset-studio/tests/mutation_audit.py
+      - if: matrix.numpy == 'with'
+        name: Extension security mutation audit
+        run: python extensions/cas-local-ai/tests/mutation_audit.py

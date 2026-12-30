@@ -24,6 +24,8 @@ When using an image editor/generator for transparency, use this instruction unle
 
 > Remove the background from this image. Keep all foreground subjects unchanged and fully intact, with clean, smooth edges. Make the background transparent.
 
+If the user supplies an approved 8-bit grayscale mask matching the source dimensions, run `python3 scripts/mask_cutout.py source.png work/cutout-001 --mask mask.png`. This multiplies existing alpha, preserves foreground RGB, and publishes the PNG, mask and provenance receipt for review. It does not predict a mask.
+
 ## Visual checks
 
 - Character identity and expression match the selected reference.

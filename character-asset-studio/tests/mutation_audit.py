@@ -16,9 +16,6 @@ MUTANTS=[
     ("pack_atlas.py",'loop=0 if clip["loop"] else 1','loop=0'),
     ("pack_atlas.py",'if opened.format not in ("PNG","WEBP") or getattr(opened,"n_frames",1) != 1:',"if False:"),
     ("visual_metrics.py","len(suspects) >= 4","len(suspects) >= 20"),
-    ("local_ai.py",'if not all(data[k].startswith("https://") for k in ("licenseUrl","sourceUrl")):',"if False:"),
-    ("local_ai.py","env={name:os.environ[name] for name in allowed if name in os.environ}","env=os.environ.copy()"),
-    ("local_ai.py","if not any(all(data.get(k)==entry.get(k) for k in fields) for entry in TRUSTED_MODELS):","if False:"),
 ]
 
 def main():
