@@ -5,7 +5,7 @@ Reference images and showcase artwork are provided for demonstration; this licen
 does not grant rights to third-party characters, designs, trademarks, artwork,
 model weights, or outputs of image-generation services.
 
-Dependencies (including Pillow and optional NumPy, Godot, and local model runtimes)
+Dependencies (including core Pillow, optional Godot, and the separate extension’s optional NumPy and local model runtimes)
 are installed independently and retain their own licenses. No model weights are
 bundled. Each model's exact artifact and license must pass the trusted-model gate
 before execution; the beta's trusted catalogue is intentionally empty.

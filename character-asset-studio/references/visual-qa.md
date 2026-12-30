@@ -43,7 +43,7 @@ The reference accepts palette extraction JSON, DNA/legacy palette JSON (hex swat
 python3 scripts/asset_qa.py correction.png --matched-reference baseline.png --min-iou 0.90 --max-mae 0.10
 ```
 
-Use **only** for a matched canvas, pose, camera, lighting and framing (e.g. a local correction). Report thresholded silhouette overlap (IoU) and worst normalized composite mean absolute error on black and white, in the visible bounds. Defaults are provisional. A legitimately changed pose or angle will often score poorly. Do not use the result as semantic identity or style similarity; those need visual review and an optional independently calibrated model adapter. See [local-integrations.md](local-integrations.md) for optional OpenCLIP similarity and local cutout/refinement; no models are downloaded by default.
+Use **only** for a matched canvas, pose, camera, lighting and framing (e.g. a local correction). Report thresholded silhouette overlap (IoU) and worst normalized composite mean absolute error on black and white, in the visible bounds. Defaults are provisional. A legitimately changed pose or angle will often score poorly. Do not use the result as semantic identity or style similarity; those need visual review and an optional independently calibrated model adapter. Use original-relative visual review; local model inference is not part of the installed core.
 
 ## Matched review gate
 

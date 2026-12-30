@@ -1,3 +1,9 @@
+# Character Asset Studio 2.0.0-beta.2
+
+Developer preview. The installed skill now contains only the host-first production workflow, standard-library and Pillow scripts. No model runtime, NumPy, weights or hardware benchmark is required for core. Model adapters and their receipt template reside in [CAS Local AI](extensions/cas-local-ai/README.md), with separate contract and security tests. Manual-mask cutout, GLB inspection, Asset DNA, QA, atlas packing and game exports remain core. The previous manual-mask CLI is compatible; other local AI commands report the new extension path.
+
+Core release validation is independent of optional local inference; the extension retains the empty trusted-model catalogue and no-download behavior. Inference, local hardware performance and production-art gameplay remain unverified. Validation of this refactor in Linux Python 3.12: 79/79 core tests from an isolated copy with Pillow and no NumPy or model runtime; extension contract tests 12/12 with NumPy (9 passed, 3 expected skips without); 9/9 core and 3/3 extension mutations detected. Godot 4.8 headless synthetic gameplay: 69/69 assertions, 17 exact atlas regions at each of 30/60/120 fixed process rates, and 4/4 injected gameplay faults detected. GitHub CI independently checks the Python matrix and coverage. The beta.1 validation below is historical.
+
 # Character Asset Studio 2.0.0-beta.1
 
 Developer preview, December 2026. This beta retains the 2D-first skill workflow and makes the deterministic processing tools independently usable. It is not a stable or production-art-certified release.
