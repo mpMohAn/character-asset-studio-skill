@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CAS visual-contract",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "masterSha256": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "dnaSha256": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$"
+      },
+      "minItems": 5,
+      "maxItems": 64
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "attachment": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "relativeTo": {
+            "type": "string",
+            "pattern": "^([a-z0-9]+([.-][a-z0-9]+)*)?$"
+          },
+          "relationship": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "visibility": {
+            "enum": [
+              "required-visible",
+              "allow-occlusion"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "quantity",
+          "attachment",
+          "relativeTo",
+          "relationship",
+          "visibility"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "maxItems": 256
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "height": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "background": {
+          "enum": [
+            "transparent",
+            "opaque",
+            "either"
+          ]
+        },
+        "minPadding": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16777216
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "background",
+        "minPadding"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "masterSha256",
+    "dnaSha256",
+    "intent",
+    "checks",
+    "components",
+    "output"
+  ],
+  "additionalProperties": false
+}

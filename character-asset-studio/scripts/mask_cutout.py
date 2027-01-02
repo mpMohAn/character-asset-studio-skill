@@ -50,6 +50,8 @@ def apply_mask(image,mask):
 
 def load_mask(path):
     with Image.open(path) as source:
+        if getattr(source, "n_frames", 1) != 1:
+            raise ValueError("multi-frame input is unsupported; extract and review individual frames")
         if source.width*source.height>16_777_216:
             raise ValueError("mask exceeds 16 megapixels")
         if source.mode!="L":
@@ -59,6 +61,8 @@ def load_mask(path):
 
 def load_source(path):
     with Image.open(path) as source:
+        if getattr(source, "n_frames", 1) != 1:
+            raise ValueError("multi-frame input is unsupported; extract and review individual frames")
         if source.width*source.height>16_777_216:
             raise ValueError("source exceeds 16 megapixels")
         return source.convert("RGBA")
