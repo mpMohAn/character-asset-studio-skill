@@ -13,7 +13,7 @@ For reference-derived assets, complete the canonical master workflow in [referen
 5. Create a pose/silhouette guide for complex interaction.
 6. Generate or assemble one character variant on a roomy master canvas.
 7. Inspect face, anatomy, permanent details, exact palette, equipment design, grip/contact, perspective, physics, and occlusion.
-8. Repair only the defective region when possible.
+8. For reusable source-derived variants, apply the [evidence-bound inspection and localized repair gate](visual-inspection-and-repair.md). Repair only the defective region when possible; do not approve unresolved semantic findings or treat a structural pass as semantic approval.
 9. Remove the background in a distinct edit while preserving all foreground subjects.
 10. Inspect alpha edges on light, dark, saturated, and checkerboard backgrounds.
 11. Normalize scale, ground line, canvas, and safe margins deterministically. Treat this as mandatory whenever visible pixels touch or enter the required safe margin.
