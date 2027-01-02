@@ -71,14 +71,15 @@ def main(argv=None):
     for name in ("contract", "findings", "master", "dna"):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--defect")
+    p.add_argument("--frozen-sha")
     a = p.parse_args(argv)
     try:
-        context = (a.contract, a.findings, a.master, a.dna, a.defect)
+        context = (a.contract, a.findings, a.master, a.dna, a.defect, a.frozen_sha)
         receipt = None
         if any(context):
             if not all(context):
                 raise ValueError("all inspection binding arguments are required")
-            receipt = inspect(a.contract, a.findings, a.master, a.dna, a.source)
+            receipt = inspect(a.contract, a.findings, a.master, a.dna, a.source, a.frozen_sha)
             rows = read_json(a.findings)["findings"]
             finding = next((row for row in rows if row["id"] == a.defect and row["status"] == "defect"), None)
             if finding is None:

@@ -85,6 +85,40 @@
       },
       "minItems": 0,
       "maxItems": 256
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "height": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "background": {
+          "enum": [
+            "transparent",
+            "opaque",
+            "either"
+          ]
+        },
+        "minPadding": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 16777216
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "background",
+        "minPadding"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -93,7 +127,8 @@
     "dnaSha256",
     "intent",
     "checks",
-    "components"
+    "components",
+    "output"
   ],
   "additionalProperties": false
 }

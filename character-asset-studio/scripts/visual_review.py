@@ -6,7 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
-from asset_dna import schema_errors
+from asset_dna import schema_errors, validate
 from mask_cutout import file_hash, load_source
 
 SCHEMAS = Path(__file__).resolve().parents[1] / "assets/schemas"
@@ -48,17 +48,19 @@ def check_box(box, size):
         raise ValueError("region is empty or outside candidate canvas")
 
 
-def inspect(contract_path, report_path, master, dna, candidate):
-    contract, report = read_json(contract_path), read_json(report_path)
+def validate_contract(contract_path, master, dna):
+    contract = read_json(contract_path)
     validate_schema(contract, "visual-contract.schema.json")
-    validate_schema(report, "visual-findings.schema.json")
     if contract["masterSha256"] != file_hash(master) or contract["dnaSha256"] != file_hash(dna):
         raise ValueError("contract master/DNA hash mismatch")
-    if report["contractSha256"] != file_hash(contract_path) or report["candidateSha256"] != file_hash(candidate):
-        raise ValueError("stale contract or candidate hash")
-    size = load_source(candidate).size
-    if any(type(v) is not int for v in report["canvas"]) or report["canvas"] != list(size):
-        raise ValueError("candidate canvas mismatch")
+    spec = read_json(dna)
+    issues = validate(spec, ready=True)
+    if issues:
+        raise ValueError("invalid design-locked DNA: " + "; ".join(issues))
+    load_source(master)
+    output = contract["output"]
+    if any(type(output[k]) is not int for k in ("width", "height", "minPadding")) or output["width"] * output["height"] > 16_777_216:
+        raise ValueError("invalid output pixel dimensions or padding")
     checks = set(contract["checks"])
     if not BASE_CHECKS <= checks or len(checks) != len(contract["checks"]):
         raise ValueError("missing/duplicate baseline checks")
@@ -81,6 +83,32 @@ def inspect(contract_path, report_path, master, dna, candidate):
                 raise ValueError("cyclic component relationship")
             seen.add(node)
             node = parent[node]
+    return contract
+
+
+def freeze(contract_path, master, dna):
+    """Record this digest in trusted job state before generation; not approval."""
+    validate_contract(contract_path, master, dna)
+    return {"contractSha256": file_hash(contract_path),
+            "masterSha256": file_hash(master), "dnaSha256": file_hash(dna),
+            "note": "Retain contract digest independently in job state before generation."}
+
+
+def inspect(contract_path, report_path, master, dna, candidate, frozen_sha):
+    contract = validate_contract(contract_path, master, dna)
+    if file_hash(contract_path) != frozen_sha:
+        raise ValueError("contract differs from independently frozen job digest")
+    report = read_json(report_path)
+    validate_schema(report, "visual-findings.schema.json")
+    if report["contractSha256"] != file_hash(contract_path) or report["candidateSha256"] != file_hash(candidate):
+        raise ValueError("stale contract or candidate hash")
+    size = load_source(candidate).size
+    if size != (contract["output"]["width"], contract["output"]["height"]):
+        raise ValueError("candidate canvas does not match frozen output profile")
+    if any(type(v) is not int for v in report["canvas"]) or report["canvas"] != list(size):
+        raise ValueError("candidate canvas mismatch")
+    checks = set(contract["checks"])
+    components = {c["id"] for c in contract["components"]}
     rows = report["findings"]
     if exact_ids(rows, "finding") != checks | components:
         raise ValueError("each declared check/component needs exactly one finding")
@@ -114,12 +142,22 @@ def inspect(contract_path, report_path, master, dna, candidate):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("contract", type=Path)
-    p.add_argument("findings", type=Path)
-    for name in ("master", "dna", "candidate"):
+    p.add_argument("findings", type=Path, nargs="?")
+    p.add_argument("--freeze", action="store_true")
+    p.add_argument("--frozen-sha")
+    for name in ("master", "dna"):
         p.add_argument("--" + name, required=True, type=Path)
+    p.add_argument("--candidate", type=Path)
     args = p.parse_args(argv)
     try:
-        result = inspect(args.contract, args.findings, args.master, args.dna, args.candidate)
+        if args.freeze:
+            if args.findings or args.candidate or args.frozen_sha:
+                raise ValueError("freeze before generation; do not supply candidate or findings")
+            print(json.dumps(freeze(args.contract, args.master, args.dna), indent=2))
+            return 0
+        if not all((args.findings, args.candidate, args.frozen_sha)):
+            raise ValueError("inspection requires findings, candidate and trusted frozen contract digest")
+        result = inspect(args.contract, args.findings, args.master, args.dna, args.candidate, args.frozen_sha)
         print(json.dumps(result, indent=2))
         return 1 if result["blocked"] else 0
     except (OSError, ValueError) as e:

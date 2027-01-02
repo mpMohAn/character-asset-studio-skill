@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import visual_review as vr
 import repair_patch as rp
+import repair_review as rr
 from mask_cutout import file_hash
 
 
@@ -23,10 +24,14 @@ class VisualReviewTests(unittest.TestCase):
             self.root / p for p in ("master.png", "candidate.png", "dna.json", "contract.json", "report.json")]
         Image.new("RGBA", (16, 16), (13, 29, 17, 255)).save(self.master)
         Image.new("RGBA", (16, 16), (23, 29, 17, 255)).save(self.candidate)
-        self.dna.write_text("{}")
+        spec = json.loads((ROOT / "assets/templates/dna-character.template.json").read_text())
+        spec.update(status="design-locked", approval={"designLock": True, "productionLock": False})
+        spec["locks"] = {k: "locked" for k in spec["locks"]}
+        self.dna.write_text(json.dumps(spec))
         self.c = {"schemaVersion": "1.0", "masterSha256": file_hash(self.master),
                   "dnaSha256": file_hash(self.dna), "intent": "run",
                   "checks": sorted(vr.BASE_CHECKS),
+                  "output": {"width": 16, "height": 16, "background": "opaque", "minPadding": 0},
                   "components": [{"id": "pocket", "description": "cargo pocket",
                                   "quantity": 1, "attachment": "right thigh",
                                   "relativeTo": "", "relationship": "below holster",
@@ -44,7 +49,7 @@ class VisualReviewTests(unittest.TestCase):
 
     def inspect(self):
         self.write()
-        return vr.inspect(self.contract, self.report, self.master, self.dna, self.candidate)
+        return vr.inspect(self.contract, self.report, self.master, self.dna, self.candidate, file_hash(self.contract))
 
     def test_pass_and_defect_and_unknown(self):
         self.assertEqual(self.inspect()["status"], "inspection-pass")
@@ -76,7 +81,7 @@ class VisualReviewTests(unittest.TestCase):
         self.write()
         Image.new("RGBA", (16, 16)).save(self.candidate)
         with self.assertRaisesRegex(ValueError, "stale"):
-            vr.inspect(self.contract, self.report, self.master, self.dna, self.candidate)
+            vr.inspect(self.contract, self.report, self.master, self.dna, self.candidate, file_hash(self.contract))
         self.r["candidateSha256"] = file_hash(self.candidate)
         self.r["canvas"] = [17, 16]
         with self.assertRaises(ValueError):
@@ -120,7 +125,7 @@ class VisualReviewTests(unittest.TestCase):
         output = self.root / "out"
         args = list(map(str, (self.candidate, edit, mask, output))) + [
             "--contract", str(self.contract), "--findings", str(self.report),
-            "--master", str(self.master), "--dna", str(self.dna), "--defect", "pocket"]
+            "--master", str(self.master), "--dna", str(self.dna), "--frozen-sha", file_hash(self.contract), "--defect", "pocket"]
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
                 rp.main(args + ["--box", "0", "0", "16", "16"])
@@ -131,10 +136,81 @@ class VisualReviewTests(unittest.TestCase):
         self.assertEqual(data["inspection"]["defectId"], "pocket")
         self.assertEqual(data["region"], [2, 3, 8, 9])
 
+    def test_frozen_contract_rejects_inventory_omission(self):
+        self.write()
+        frozen = vr.freeze(self.contract, self.master, self.dna)["contractSha256"]
+        self.c["components"] = []
+        self.r["findings"].pop()
+        self.write()
+        with self.assertRaisesRegex(ValueError, "frozen job"):
+            vr.inspect(self.contract, self.report, self.master, self.dna, self.candidate, frozen)
+
+    def test_invalid_dna_and_master(self):
+        self.dna.write_text("{}")
+        self.c["dnaSha256"] = file_hash(self.dna)
+        with self.assertRaisesRegex(ValueError, "invalid design-locked DNA"):
+            self.inspect()
+
+    def test_multiframe_candidate(self):
+        a = Image.new("RGBA", (16, 16), "red")
+        b = Image.new("RGBA", (16, 16), "blue")
+        a.save(self.candidate, save_all=True, append_images=[b], duration=100)
+        self.r["candidateSha256"] = file_hash(self.candidate)
+        with self.assertRaisesRegex(ValueError, "multi-frame"):
+            self.inspect()
+
+    def test_repair_review_and_feedback(self):
+        self.r["findings"][-1].update(status="defect", region=[2, 3, 8, 9])
+        self.write()
+        frozen = vr.freeze(self.contract, self.master, self.dna)["contractSha256"]
+        pre = vr.inspect(self.contract, self.report, self.master, self.dna, self.candidate, frozen)
+        pre["defectId"] = "pocket"
+        edit = self.root / "edit.png"
+        mask = self.root / "mask.png"
+        Image.new("RGBA", (16, 16), "red").save(edit)
+        m = Image.new("L", (16, 16))
+        m.putpixel((3, 4), 255)
+        m.save(mask)
+        patch = self.root / "patch"
+        rp.repair(self.candidate, edit, mask, patch, [2, 3, 8, 9], inspection=pre)
+        after = self.root / "after.json"
+        self.r["candidateSha256"] = file_hash(patch / "repair.png")
+        self.r["findings"][-1].update(status="pass", evidence="fixture corrected")
+        after.write_text(json.dumps(self.r))
+        def run(output, decision="pending", feedback=""):
+            return rr.review(self.contract, self.report, after, self.master, self.dna,
+                self.candidate, patch, frozen, "pocket", self.root / output, decision, feedback)
+        result = run("accepted", "accepted", "fixture approved")
+        self.assertEqual(result["decision"], "accepted")
+        self.assertEqual(result["pixelMetrics"]["outsideChangedPixels"], 0)
+        self.assertEqual(result["status"], "eligible-for-review")
+        for name, digest in result["files"].items():
+            self.assertEqual(file_hash(self.root / "accepted" / name), digest)
+        self.r["findings"][-1]["status"] = "uncertain"
+        after.write_text(json.dumps(self.r))
+        with self.assertRaisesRegex(ValueError, "cannot accept"):
+            run("bad", "accepted", "fixture")
+        self.assertFalse((self.root / "bad").exists())
+        self.assertEqual(run("rejected", "rejected", "still uncertain")["status"], "review")
+        receipt_path = patch / "receipt.json"
+        saved = receipt_path.read_text()
+        receipt = json.loads(saved)
+        receipt["sourceSha256"] = "0" * 64
+        receipt_path.write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(ValueError, "receipt does not match"):
+            run("forged")
+        receipt_path.write_text(saved)
+        with self.assertRaisesRegex(ValueError, "explicit feedback"):
+            run("missing-feedback", "rejected")
+        self.r["candidateSha256"] = file_hash(self.candidate)
+        after.write_text(json.dumps(self.r))
+        with self.assertRaisesRegex(ValueError, "stale"):
+            run("stale")
+
     def test_cli_and_duplicate_json(self):
         self.write()
         args = [str(self.contract), str(self.report), "--master", str(self.master),
-                "--dna", str(self.dna), "--candidate", str(self.candidate)]
+                "--dna", str(self.dna), "--candidate", str(self.candidate), "--frozen-sha", file_hash(self.contract)]
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(vr.main(args), 0)
             self.r["findings"][-1]["status"] = "uncertain"
@@ -197,6 +273,17 @@ class RepairTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run()
         self.assertFalse(self.output.exists())
+
+    def test_multiframe_repair_inputs(self):
+        for path in (self.source, self.edit, self.mask):
+            saved = path.read_bytes()
+            mode = "L" if path == self.mask else "RGBA"
+            a = Image.new(mode, (10, 10), 0)
+            b = Image.new(mode, (10, 10), 255)
+            a.save(path, save_all=True, append_images=[b], duration=100)
+            with self.assertRaisesRegex(ValueError, "multi-frame"):
+                rp.repair(self.source, self.edit, self.mask, self.output, self.box)
+            path.write_bytes(saved)
 
     def test_noop_and_cli(self):
         with self.assertRaisesRegex(ValueError, "no pixel"):

@@ -17,6 +17,7 @@
   "completedVariantIds": [],
   "failedVariantIds": [],
   "checkpoint": null,
+  "visualContractSha256": null,
   "usage": { "calls": 0, "units": 0 },
   "createdAt": "2026-01-01T00:00:00Z",
   "updatedAt": "2026-01-01T00:00:00Z"
